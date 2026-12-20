@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#090d18" />
+    <title>6.3 Astra Exploration</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="astra" data-state="orbit">
+      <canvas
+        id="scene"
+        tabindex="0"
+        aria-label="Astra Exploration. Drag to look around, choose a planet below, and use Land to explore. Press question mark for controls."
+      ></canvas>
+      <div id="shade"></div>
+      <div id="veil"></div>
+      <header>
+        <div class="wordmark" aria-label="6.3 Astra Exploration">
+          <svg aria-hidden="true" viewBox="0 0 52 50">
+            <path fill="currentColor" d="M26 2 50 46 27 34 2 46Zm0 10L12 36l15-7 13 7Z" fill-rule="evenodd" />
+            <ellipse
+              cx="26"
+              cy="25"
+              rx="26"
+              ry="6"
+              transform="rotate(-26 26 25)"
+              stroke="#99efe1"
+              stroke-width="1.7"
+              fill="none"
+            />
+            <circle fill="#99efe1" cx="44" cy="13" r="2.6" />
+          </svg>
+          <div>
+            <h1>ASTRA<sup>6.3</sup></h1>
+            <span>EXPLORATION</span>
+          </div>
+        </div>
+        <div class="utility">
+          <div class="audio glass">
+            <button data-act="play" aria-label="Play music" title="Play or pause music (M)">
+              <i data-icon="play"></i><i data-icon="pause" hidden></i><span data-verb>Play</span>
+            </button>
+            <button
+              id="mix"
+              title="Music settings"
+              aria-label="Music settings"
+              aria-expanded="false"
+              aria-controls="mixer"
+            >
+              <i data-icon="mix"></i>
+            </button>
+            <div class="glass" id="mixer" hidden>
+              <div class="row">
+                <span>E minor pentatonic</span
+                ><button data-act="remix" title="Create a new rhythm">
+                  <i data-icon="shuffle"></i> Remix
+                </button>
+              </div>
+              <div class="row">
+                <label for="tempo">Tempo</label><span><b data-tempo>95</b> BPM</span>
+              </div>
+              <input id="tempo" type="range" min="50" max="160" value="95" />
+            </div>
+          </div>
+          <button class="glass" id="journal" aria-label="Discovery log" title="Discovery log (J)">
+            <i data-icon="book"></i><span id="tally">0 / 6</span>
+          </button>
+          <button class="glass" id="help" aria-label="Controls" title="Controls (?)">
+            <i data-icon="help"></i>
+          </button>
+          <button class="glass" id="expand" aria-label="Enter full screen" title="Full screen">
+            <i data-icon="expand"></i>
+          </button>
+        </div>
+      </header>
+      <div class="hover glass" hidden></div>
+      <div class="marker" hidden><i data-icon="diamond"></i><span></span></div>
+      <div id="notice" role="status" hidden></div>
+      <section class="readout">
+        <span id="phase">Orbital view</span>
+        <strong id="location">Full system</strong>
+        <div id="details"></div>
+      </section>
+      <div id="flight">
+        <div class="hints">
+          <span><kbd>WASD</kbd> Fly</span><span>Drag to orbit</span><span>Scroll to zoom</span
+          ><span class="touchHelp">Drag to orbit · Pinch to zoom</span>
+        </div>
+        <nav class="glass" aria-label="Destinations">
+          <button data-act="home" title="Full system (H)" aria-label="Full system">
+            <i data-icon="system"></i>
+          </button>
+          <div id="destinations"></div>
+          <button id="land" class="primary"><i data-icon="land"></i><span>Land on Jade</span></button>
+        </nav>
+        <div class="compact-nav">
+          <select id="destination" aria-label="Camera destination">
+            <option value="system">Full system</option>
+            <option value="fly">Free flight</option>
+            <option value="-1">Sun</option>
+            <option value="0">Jade</option>
+            <option value="1">Frost</option>
+            <option value="2">Ember</option>
+            <option value="3">Iris</option>
+            <option value="4">Rings</option>
+            <option value="5">Tide</option>
+          </select>
+          <button
+            id="homeSmall"
+            class="glass"
+            title="Return to full system"
+            aria-label="Return to full system"
+          >
+            <i data-icon="system"></i>
+          </button>
+        </div>
+      </div>
+      <div id="surfaceUI" hidden>
+        <div id="crosshair"></div>
+        <div class="walkHint">
+          <kbd>WASD</kbd> Walk <kbd>Shift</kbd> Run <kbd>Space</kbd> Jump <span>Drag to look</span>
+        </div>
+        <button id="lift" class="primary" title="Take off (L)"><i data-icon="launch"></i>Take off</button>
+        <div id="joy" aria-label="Drag to walk"><div></div></div>
+        <button id="leap" class="glass" aria-label="Jump"><i data-icon="jump"></i></button>
+      </div>
+      <div id="loading" role="status">Entering the system…</div>
+      <dialog id="sheet" aria-labelledby="sheetTitle">
+        <div class="row">
+          <h2 id="sheetTitle">Controls</h2>
+          <button id="close" aria-label="Close"><i data-icon="close"></i></button>
+        </div>
+        <div id="guide">
+          <h3>In space</h3>
+          <p>
+            Choose a planet or click it to follow it. Select <b>Land</b> to descend. In full system view, drag
+            a planet along its orbit to change the rhythm.
+          </p>
+          <dl>
+            <dt>Look around</dt>
+            <dd>Drag</dd>
+            <dt>Zoom</dt>
+            <dd>Scroll or pinch</dd>
+            <dt>Fly freely</dt>
+            <dd>W A S D</dd>
+            <dt>Down / up</dt>
+            <dd>Q / E</dd>
+            <dt>Visit a planet</dt>
+            <dd>1 – 6</dd>
+            <dt>Full system</dt>
+            <dd>H</dd>
+          </dl>
+          <h3>On foot</h3>
+          <p>
+            Follow the diamond to find each landmark. On touchscreens, use the left stick to walk and drag the
+            view to turn.
+          </p>
+          <dl>
+            <dt>Walk</dt>
+            <dd>W A S D</dd>
+            <dt>Look</dt>
+            <dd>Drag or arrow keys</dd>
+            <dt>Run / jump</dt>
+            <dd>Shift / Space</dd>
+            <dt>Land / take off</dt>
+            <dd>L</dd>
+            <dt>Music / discovery log</dt>
+            <dd>M / J</dd>
+          </dl>
+        </div>
+        <div id="records" hidden></div>
+      </dialog>
+      <div class="sr" data-status aria-live="polite"></div>
+      <div data-error role="alert" hidden></div>
+    </main>
+    <script src="src/common.js"></script>
+    <script src="src/sky.js"></script>
+    <script src="src/surfaces.js"></script>
+    <script src="src/gpu.js"></script>
+    <script src="src/fallback.js"></script>
+    <script src="src/engine.js"></script>
+    <script src="src/instrument.js"></script>
+    <script src="src/music.js"></script>
+    <script src="src/navigation.js"></script>
+    <script src="src/horizon.js"></script>
+    <script src="src/terrain.js"></script>
+    <script src="src/scenery.js"></script>
+    <script src="src/ground-soft.js"></script>
+    <script src="src/explore.js"></script>
+    <script src="src/interface.js"></script>
+    <script src="src/display.js"></script>
+  </body>
+</html>

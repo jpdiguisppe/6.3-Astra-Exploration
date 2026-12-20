@@ -1,0 +1,177 @@
+const icons = {
+  play: "M6 4L20 12 6 20Z",
+  pause: "M8 5V19M16 5V19",
+  mix: "M4 7H7M11 7H20M4 17H13M17 17H20M8 4V10M16 14V20",
+  book: "M12 6Q7 3 3 5V19Q7 17 12 20Q17 17 21 19V5Q17 3 12 6V20",
+  help: "M12 21A9 9 0 1 1 12.01 21M9 9A3 3 0 1 1 14 11.2Q12 12.4 12 14M12 17H12.05",
+  expand: "M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15",
+  compact: "M4 9H9V4M15 4V9H20M20 15H15V20M9 20V15H4",
+  system: "M12 21A9 9 0 1 0 12 3A9 9 0 0 0 12 21M12 15A3 3 0 1 0 12 9A3 3 0 0 0 12 15M3 7L6 10 9 7",
+  land: "M12 3V15M6 10L12 16 18 10M4 20H20",
+  launch: "M12 16V4M6 10L12 4 18 10M4 20H20",
+  jump: "M5 12L12 5 19 12M5 19L12 12 19 19",
+  diamond: "M12 2L21 12 12 22 3 12Z M12 10V14M10 12H14",
+  shuffle:
+    "M3 6H6C12 6 12 18 18 18H21M17 14L21 18 17 22M3 18H6C8 18 9 16 10 14M14 9Q16 6 18 6H21M17 2L21 6 17 10",
+  close: "M5 5L19 19M5 19L19 5",
+};
+function icon(el, name) {
+  el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[name] + '"/></svg>';
+}
+for (const el of document.querySelectorAll("i[data-icon]")) icon(el, el.dataset.icon);
+const sheet = $("#sheet"),
+  mixer = $("#mixer"),
+  land = $("#land"),
+  cards = [],
+  thumbs = [];
+let notification = 0;
+function notify(message) {
+  const toast = $("#notice");
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(notification);
+  notification = setTimeout(() => (toast.hidden = true), 3400);
+}
+function makeThumbnail(i, image) {
+  const thumb = surface(112, 56);
+  thumb.drawImage(image, 0, 0, 112, 56);
+  thumbs[i] = "url(" + thumb.canvas.toDataURL() + ")";
+  cards[i].firstElementChild.style.backgroundImage = thumbs[i];
+}
+function badge(i) {
+  const el = document.createElement("span");
+  el.className = "orb" + (i === 4 ? " saturn" : "");
+  el.style.setProperty("--orb", color(palette[i]));
+  el.style.backgroundImage = thumbs[i] || "";
+  el.setAttribute("aria-hidden", "true");
+  return el;
+}
+for (const p of bodies) {
+  const i = p.i,
+    btn = document.createElement("button");
+  btn.className = "world";
+  btn.append(badge(i), document.createTextNode(labels[i]));
+  btn.title = "Visit " + labels[i] + " (" + (i + 1) + ") · " + names[i] + " every " + p.period + " beats";
+  btn.setAttribute("aria-label", "Visit " + labels[i]);
+  btn.addEventListener("click", () => {
+    audition(p);
+    visit(i);
+    canvas.focus({ preventScroll: true });
+  });
+  btn.addEventListener("keydown", (ev) => {
+    if (!["ArrowLeft", "ArrowRight"].includes(ev.key)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    p.hit = mod(p.hit + (ev.key === "ArrowLeft" ? 0.25 : -0.25), p.period);
+    p.last = -100;
+    save();
+    wake();
+    notify(names[i] + " · Beat " + p.hit + " of " + p.period);
+  });
+  btn.addEventListener("focus", () => {
+    if (btn.matches(":focus-visible")) focusedWorld = i;
+    wake();
+  });
+  btn.addEventListener("blur", () => {
+    focusedWorld = -1;
+    wake();
+  });
+  $("#destinations").append(btn);
+  cards.push(btn);
+}
+function updateRecords() {
+  $("#tally").textContent = discovered.size + " / 6";
+  for (let i = 0; i < 6; i++) cards[i].classList.toggle("found", discovered.has(i));
+}
+function updateInstruments() {
+  if (passage || ground) return;
+  const i = landingTarget(),
+    key = mode + "-" + i;
+  if (root.dataset.view === key) return;
+  root.dataset.view = key;
+  $("#land span").textContent = "Land on " + labels[i];
+  $("[data-act=home]").setAttribute("aria-pressed", String(mode === "system"));
+  for (let n = 0; n < 6; n++) cards[n].setAttribute("aria-pressed", String(mode === String(n)));
+  $(".readout").classList.toggle("active", mode !== "system");
+  $("#phase").textContent = mode === "fly" ? "Free flight" : "In orbit";
+  $("#location").textContent = mode === "fly" ? "Astra" : mode === "-1" ? "Sun" : labels[i];
+  $("#details").textContent =
+    mode === "fly"
+      ? "WASD to fly · Q / E for height"
+      : mode === "-1"
+        ? "Star · No landing site"
+        : regions[i] + " · " + names[i];
+}
+function dismissMenus() {
+  mixer.hidden = true;
+  $("#mix").setAttribute("aria-expanded", "false");
+}
+function openSheet(log) {
+  dismissMenus();
+  releaseKeys();
+  drag = null;
+  pointerMap.clear();
+  $("#guide").hidden = log;
+  $("#records").hidden = !log;
+  $("#sheetTitle").textContent = log ? "Discovery log" : "Controls";
+  if (log) {
+    const list = $("#records");
+    list.replaceChildren();
+    const hint = document.createElement("p");
+    hint.textContent =
+      discovered.size === 6
+        ? "All six landmarks discovered."
+        : "Walk within 10 m of each landmark to record it.";
+    list.append(hint);
+    for (let i = 0; i < 6; i++) {
+      const item = document.createElement("div"),
+        found = discovered.has(i);
+      item.className = "row" + (found ? " found" : "");
+      const title = document.createElement("span"),
+        mark = document.createElement("small");
+      title.textContent = labels[i];
+      mark.textContent = found ? "✓ " + markers[i] : "Not yet found";
+      item.append(badge(i), title, mark);
+      list.append(item);
+    }
+  }
+  sheet.showModal();
+}
+$("#mix").addEventListener("click", () => {
+  mixer.hidden = !mixer.hidden;
+  $("#mix").setAttribute("aria-expanded", String(!mixer.hidden));
+});
+document.addEventListener("pointerdown", (ev) => {
+  if (!ev.target.closest(".audio")) dismissMenus();
+});
+$("#help").addEventListener("click", () => openSheet(false));
+$("#journal").addEventListener("click", () => openSheet(true));
+$("#close").addEventListener("click", () => sheet.close());
+sheet.addEventListener("click", (ev) => {
+  if (ev.target === sheet) {
+    const r = sheet.getBoundingClientRect();
+    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom)
+      sheet.close();
+  }
+});
+sheet.addEventListener("close", () => canvas.focus({ preventScroll: true }));
+$("#homeSmall").addEventListener("click", () => visit("system"));
+$("#leap").addEventListener("click", jump);
+$("#lift").addEventListener("click", changeAltitude);
+land.addEventListener("click", changeAltitude);
+const expand = $("#expand");
+if (!document.fullscreenEnabled) expand.hidden = true;
+expand.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await root.requestFullscreen();
+  } catch {
+    notify("Full screen is unavailable in this browser");
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  const active = !!document.fullscreenElement;
+  icon($("#expand i"), active ? "compact" : "expand");
+  expand.setAttribute("aria-label", active ? "Exit full screen" : "Enter full screen");
+});
+updateRecords();
