@@ -1,4 +1,15 @@
-function createScenery(i, height, sun) {
+function surfaceSiteNames(i) {
+  return [
+    ["Verdant Crown", "Vine Spire", "Garden of Orbs", "Canopy Walk"],
+    ["Glacier Gate", "Polar Beacon", "The Frozen Atlas", "Frost Arcade"],
+    ["Cinder Organ", "Flame Tower", "Ember Engine", "Basalt Vaults"],
+    ["Spore Cathedral", "Bloom Helix", "Violet Orrery", "Lunar Cloister"],
+    ["Sun Dial", "Solar Needle", "The Brass Eye", "Sandstone Court"],
+    ["Tidal Spiral", "Coral Beacon", "Pearl Observatory", "Reef Arches"],
+  ][i];
+}
+
+function createScenery(i, height, sun, R) {
   const { sin, cos, sqrt, min, max, abs, hypot, PI } = Math,
     TAU = 2 * PI;
   let state = 12813 + 2017 * i;
@@ -19,22 +30,61 @@ function createScenery(i, height, sun) {
   const shade = (a, t) => [a[0] * t, a[1] * t, a[2] * t];
   const X = [-6, 5.5, -7, 7, -5, 6][i],
     Z = [-29, -31, -27, -30, -31, -28][i];
-  const landmark = {
-    x: X,
-    z: Z,
-    name: ["Verdant Crown", "Glacier Gate", "Cinder Organ", "Spore Cathedral", "Sun Dial", "Tidal Spiral"][i],
-  };
-  const obstacles = [];
-  const block = (x, z, r) => {
-    if (r > 0.49 && hypot(x, z) < 162) obstacles.push({ x, z, r });
-  };
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const norm = (v) => shade(v, 1 / (hypot(...v) || 1));
   const add = (a, x, y, z) => [a[0] + x, a[1] + y, a[2] + z];
-  const at = (x, z, h = 0) => [x, height(x, z) + h, z];
-  let data = new Float32Array(1 << 19),
-    end = 0;
+  // Every cluster is modelled in a tangent frame, in metres. Projecting each
+  // vertex separately lets foundations and contact shadows follow curvature.
+  const obstacles = [], batches = [], spawn = [0, 1, 0], names = surfaceSiteNames(i);
+  let up = spawn, right = [1, 0, 0], back = [0, 0, 1], first = 0;
+  function radial(x, z, elevation) {
+    const scale = (R + elevation) / sqrt(R * R + x * x + z * z);
+    return [
+      (R * up[0] + right[0] * x + back[0] * z) * scale,
+      (R * up[1] + right[1] * x + back[1] * z) * scale,
+      (R * up[2] + right[2] * x + back[2] * z) * scale,
+    ];
+  }
+  const direction = (x, z) => radial(x, z, 1 - R);
+  const at = (x, z, h = 0) => [x, height(direction(x, z)) + h, z];
+  const world = (p) => radial(p[0], p[2], p[1]);
+  const block = (x, z, r) => {
+    if (r > 0.49) obstacles.push({ n: direction(x, z), r });
+  };
+  function frame(n) {
+    if (end / 10 > first) batches.push({ n: up, first, count: end / 10 - first });
+    first = end / 10;
+    up = n;
+    right = norm(cross(up, abs(up[2]) > .92 ? [0, 1, 0] : [0, 0, 1]));
+    back = cross(right, up);
+  }
+  let data = new Float32Array(30 * (249000 + Math.ceil((R - 260) * 360))), end = 0;
+  const landmark = { n: direction(X, Z), name: names[0] };
+  const sites = [landmark];
+  for (let j = 1; j < 4; j++) {
+    const a = [-1, .84, 3.06, 5.14][j] + i * .49;
+    const d = [0, 128 / R, 1.45, 2.59][j];
+    const target = [sin(d) * cos(a), cos(d), sin(d) * sin(a)];
+    frame(target);
+    let best = target, cost = Infinity;
+    // Place the structure on a nearby shelf, away from cliffs and craters.
+    for (let trial = 0; trial < 32; trial++) {
+      const distance = 7 * sqrt(trial), phase = trial * 2.4;
+      const x = distance * cos(phase), z = distance * sin(phase);
+      const center = direction(x, z), level = height(center);
+      let rise = 0;
+      for (let sample = 0; sample < 16; sample++) {
+        const r = sample % 2 ? (j === 3 ? 15 : 10) : 6;
+        const n = direction(x + r * cos(sample * PI / 8), z + r * sin(sample * PI / 8));
+        rise = max(rise, abs(height(n) - level));
+      }
+      const score = rise + distance * .005;
+      if (score < cost) { best = center; cost = score; }
+    }
+    sites.push({ n: best, name: names[j] });
+  }
+  frame(spawn);
   function vertex(p, c, n, g) {
     if (end + 10 > data.length) {
       const b = new Float32Array(2 * data.length);
@@ -47,6 +97,7 @@ function createScenery(i, height, sun) {
     data[end++] = g;
   }
   function tri(a, b, c, col, g = 0) {
+    a = world(a); b = world(b); c = world(c);
     const n = norm(cross(sub(b, a), sub(c, a)));
     vertex(a, col, n, g);
     vertex(b, col, n, g);
@@ -95,22 +146,18 @@ function createScenery(i, height, sun) {
       true,
     );
   }
-  // Small terrain-conforming contact shadows, offset away from the sun.
-  const cast = norm([-sun[0], 0, -sun[2]]);
+  // Short, direction-independent contact shadows also work at the poles.
   function shadow(x, z, r, h) {
-    const len = min(r * 2.7, h * 0.65),
-      l = r * 1.48 + len * 0.5,
-      w = r * 1.4;
-    const n = r > 1 ? 11 : 7,
-      count = r > 1 ? 4 : 2;
+    const n = r > 2 ? 10 : 7,
+      count = r > 2 ? 3 : 1;
     const pt = (t, j) => {
       const a = (j * TAU) / n,
-        u = l * t * cos(a) + len * 0.5,
-        v = w * t * sin(a);
-      return at(x + u * cast[0] + v * cast[2], z + u * cast[2] - v * cast[0], 0.022 + 0.005 * r);
+        u = 1.55 * r * t * cos(a),
+        v = 1.55 * r * t * sin(a);
+      return world(at(x + u, z + v, 0.027 + 0.005 * r));
     };
-    const v = (p, t) => vertex(p, dark, [0, 1, 0], -1 - 0.48 * (1 - t * t));
-    let prev = Array.from({ length: n }, (_, j) => pt(0, j));
+    const v = (p, t) => vertex(p, dark, norm(p), -1 - 0.57 * (1 - t * t));
+    let prev = Array(n).fill(pt(0, 0));
     for (let s = 1; s <= count; s++) {
       const f = s / count,
         b = (s - 1) / count,
@@ -481,38 +528,143 @@ function createScenery(i, height, sun) {
     stone(side * 4.11, -5.82, 0.73, 0.56, true);
     feature(side * 7.76, -15.69, 2.48);
   }
-  for (let j = 0; j < 296; j++) {
-    const a = rand() * TAU,
-      r = vary(6, 163),
-      x = r * cos(a),
-      z = r * sin(a);
-    if (hypot(x - X, z - Z) < 11 || (z < 0 && z > -49 && abs(x) < 0.33 * -z + 2)) continue;
-    const s = vary(0.48, 1.46) * min(2.6, r * 0.079);
-    if (j % 4 === 0) feature(x, z, s);
-    else stone(x, z, s * 0.84, s * vary(0.43, 1.97), true);
-    for (let k = 0; k < 4; k++) {
-      const a1 = rand() * TAU,
-        r1 = vary(0.85, 4.52),
-        dx = x + cos(a1) * r1,
-        dz = z + sin(a1) * r1;
-      if (hypot(dx, dz) < 6.4) continue;
-      if (k === 2 && j % 2 === 0) feature(dx, dz, 0.64 * s);
-      else stone(dx, dz, vary(0.13, 0.44), vary(0.11, 0.38), false);
+  for (let j = 0; j < 158; j++) {
+    const a = rand() * TAU, r = vary(6.4, 47), x = r * cos(a), z = r * sin(a);
+    if (hypot(x - X, z - Z) < 12 || (z < 0 && abs(x) < .31 * -z + 2)) continue;
+    const s = vary(.36, 1.3) * min(2.65, r * .09);
+    if (j % 5 === 0) feature(x, z, s);
+    else stone(x, z, s * .54, s * vary(.28, 1.1), j % 4 === 0);
+  }
+
+  // A beacon with intertwined ribs. Each rib starts at the actual terrain
+  // height below it. The glowing lantern hangs above the accessible centre.
+  frame(sites[1].n);
+  const point = (a, r, y) => [cos(a) * r, y, sin(a) * r];
+  const beaconTop = height(up) + 18;
+  const arms = 3 + (i % 3);
+  for (let k = 0; k < arms; k++) {
+    const a = k * TAU / arms, x = cos(a) * 5, z = sin(a) * 5;
+    const bottom = at(x, z, -1.5)[1];
+    const helix = (t, offset) => point(a + t * 3.27, 5 - 3.7 * sin(t * 2.6) + offset,
+      bottom + (beaconTop - bottom) * t);
+    curve(t => helix(t, 0), 25, t => 1.26 - .78 * t, 7, rock, .08);
+    curve(t => helix(t, 1.24 - .78 * t), 25, () => .108, 5, accent, .93);
+    jewel(helix(1, 0), 2.65, .63, core, .85);
+    shadow(x, z, 1.8, 5);
+    block(x, z, 1.32);
+  }
+  jewel([0, beaconTop + .74, 0], 6.4, 1.47, core, .98);
+  for (const y of [14.7, 16.4]) {
+    curve(t => point(t * TAU, 3.2, beaconTop - 18 + y), 32, () => .17, 6, bloom, .72);
+  }
+
+  // Crossed axes and a suspended sphere in an open, four-legged observatory.
+  frame(sites[2].n);
+  const observatory = height(up) + 9.6;
+  for (let k = 0; k < 4; k++) {
+    const a = (k + .5) * PI / 2, x = 6.8 * cos(a), z = 6.8 * sin(a);
+    const foot = at(x, z, -1), elbow = point(a, 5.7, observatory * .5 + foot[1] * .5);
+    tube([foot, elbow, point(a, 4.2, observatory - 5.3)], [1.23, .62, .37], 8, rock);
+    block(x, z, 1.1);
+    shadow(x, z, 1.43, 5);
+  }
+  curve(t => point(t * TAU, 4.2, observatory - 5.3), 48, () => .38, 8, pale, .14);
+  for (let k = 0; k < 3; k++) {
+    const a = k * 1.92, tilt = k === 2 ? .33 : 1.25;
+    const hoop = t => {
+      const r = 7 - k * 1.31, u = r * cos(t * TAU), v = r * sin(t * TAU);
+      return [u * cos(a) - v * cos(tilt) * sin(a), observatory + v * sin(tilt),
+        u * sin(a) + v * cos(tilt) * cos(a)];
+    };
+    curve(hoop, 48, () => k === 0 ? .43 : .23, 6, [pale, accent, bloom][k], k * .33);
+    for (let j = 0; j < 12; j++) {
+      jewel(hoop(j / 12), j % 3 ? .76 : 2.36, j % 3 ? .38 : .84, j % 3 ? core : accent);
     }
   }
-  for (let j = 0; j < 280; j++) {
-    const a = rand() * TAU,
-      r = vary(6.25, 62),
-      x = r * cos(a),
-      z = r * sin(a);
-    if (j % 4 === 0) feature(x, z, vary(0.18, 0.78));
-    else stone(x, z, vary(0.06, 0.22), vary(0.045, 0.18), false);
+  const globe = [];
+  for (let j = 0; j <= 12; j++) globe.push([-cos(j * PI / 12), sin(j * PI / 12)]);
+  solid([0, observatory, 0], 2.86, globe, 18, k => k % 3 ? bloom : core, .69, 0, 0, 0);
+
+  // The far-side vaults form a walkable, double-ended processional arcade.
+  frame(sites[3].n);
+  let last = null;
+  for (let row = -3; row <= 3; row++) {
+    const z = 4.4 * row, span = 4.1 + .7 * abs(row), top = at(0, z, 16 - abs(row) * 2.26);
+    for (const sign of [-1, 1]) {
+      const x = span * sign, y = at(x, z, -1.43)[1];
+      const arch = t => [x * cos(t * PI / 2), y + (top[1] - y) * sin(t * PI / 2), z];
+      curve(arch, 12, t => 1.11 - .5 * t, 7, k => k % 4 ? rock : pale, .04);
+      curve(t => add(arch(t), 0, 0, .98 - .5 * t), 12, () => .104, 5, bloom, .8);
+      block(x, z, 1.13);
+      shadow(x, z, 1.63, 6);
+    }
+    if (last) tube([last, top], [.37, .37], 7, pale);
+    last = top;
+    jewel(add(top, 0, -1.7, 0), 3.6, .88, row % 2 ? core : accent, .92);
   }
-  for (let j = 0; j < 65; j++) {
-    const a = (j * TAU) / 65,
-      r = vary(173, 218);
-    stone(r * cos(a), r * sin(a), vary(4, 13), vary(2, 11), true);
+
+  // Compact variants keep density high outside the landing zone. A roughly
+  // equal-area Fibonacci distribution avoids seams and polar clustering.
+  function outcrop(x, z, s, kind) {
+    const p = at(x, z), a = rand() * TAU, c = mix(pale, bloom, rand());
+    if (!kind) {
+      const r = .64 * s;
+      solid(p, s, [[-.71, .77], [.41, .69], [.89, .33], [1, 0]], 5,
+        k => k < 2 ? dark : mix(rock, pale, .32), 0, .15, a, .26);
+      block(x, z, r);
+    } else if (i === 0) {
+      for (let j = 0; j < 5; j++) leaf(p, a + j * 2.4, s, .19 * s, c, vary(.38, 1.14));
+      tube([p, add(p, 0, s, 0)], [.088, .03], 3, pale);
+      if (s > 2) solid(add(p, 0, s, 0), s, [[0, 0], [.18, .13], [.39, 0]], 4, core, .8);
+    } else if (i === 1) {
+      solid(p, s, [[-.4, .31], [.72, .24], [1, 0]], 6, k => k === 1 ? c : core,
+        .29, .18, a, .14);
+      block(x, z, .3 * s);
+    } else if (i === 2 || i === 4) {
+      solid(p, s, [[-.42, .5], [.73, .37], [.79, .36], [.99, .32], [1, 0]], 5,
+        k => k === 2 ? accent : k === 4 ? pale : rock, k => k === 2 ? .88 : 0, .055, a);
+      block(x, z, s * .45);
+    } else if (i === 3) {
+      tube([add(p, 0, -.36, 0), add(p, 0, s, 0)], [.16 * s, .069 * s], 5, c);
+      solid(add(p, 0, s, 0), s, [[0, 0], [-.1, .47], [.1, .28], [.18, 0]], 6,
+        k => k === 1 ? core : bloom, k => k === 1 ? .8 : .19);
+      block(x, z, s * .15);
+    } else {
+      for (let j = -1; j <= 1; j++) {
+        const tip = add(p, s * .4 * j * cos(a), s * vary(.54, 1.2), s * .4 * j * sin(a));
+        tube([p, tip, add(tip, 0, .23 * s, 0)], [.1 * s, .074 * s, 0], 3,
+          k => k === 2 ? core : j ? c : accent, .41);
+      }
+    }
+    if (s > 1) shadow(x, z, .57 * s, s);
   }
+  const count = Math.round(2400 + (R - 260) * 3.6), clusters = [];
+  const exclusion = [spawn, ...sites.map(site => site.n)];
+  for (let j = 0; j < count; j++) {
+    const y = 1 - (2 * j + 1) / count, r = sqrt(1 - y * y);
+    const a = j * 2.39996322973 + vary(-.017, .017);
+    const n = [r * cos(a), y, r * sin(a)];
+    if (exclusion.some((v, k) => R * hypot(n[0] - v[0], n[1] - v[1], n[2] - v[2]) < (k ? 24 : 48))) continue;
+    const key = Math.floor(n[0] * 6) + Math.floor(n[1] * 6) * 16 + Math.floor(n[2] * 6) * 256;
+    clusters.push({ n, key, lush: sin(a * 4 + 7 * y) > -.18 });
+  }
+  clusters.sort((a, b) => a.key - b.key);
+  for (const {n, lush} of clusters) {
+    frame(n);
+    const size = vary(.74, 3.2) * (rand() < .09 ? 1.92 : 1);
+    outcrop(0, 0, size, rand() < (lush ? .84 : .21));
+    for (let k = 0; k < 4; k++) {
+      const theta = rand() * TAU, d = vary(1.6, 10.5);
+      const x = d * cos(theta), z = d * sin(theta), s = vary(.17, .72);
+      if (k === 0 && lush) outcrop(x, z, vary(.66, 2), 1);
+      else {
+        const p = at(x, z);
+        solid(p, s, [[-.48, .77], [.54, .67], [.91, 0]], 3,
+          k % 2 ? rock : dark, 0, .31, theta, .25);
+      }
+    }
+  }
+  frame(spawn);
   const vs = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -528,8 +680,10 @@ void main(){
   vec3 v=eye-pos;
   float dist=length(v);
   float haze=smoothstep(8.,260.,dist);
-  float direct=max(0.,dot(normal,sun));
-  float hemi=.37+.22*(normal.y*.5+.5);
+  vec3 zenith=normalize(pos);
+  float day=smoothstep(-.15,.16,dot(zenith,sun));
+  float direct=max(0.,dot(normal,sun))*day;
+  float hemi=(.37+.22*(dot(normal,zenith)*.5+.5))*(.56+.44*day);
   float rim=pow(1.-clamp(abs(dot(normal,v/max(.001,dist))),0.,1.),3.);
   vec3 reflected=tint*(hemi+.62*direct)+fog*(.056+rim*.14);
   float shimmer=.905+.095*sin(2.5*time+pos.y*.73+pos.x*.17);
@@ -547,7 +701,7 @@ void main(){
   if(opacity<1.&&fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>=opacity)discard;
   frag=vec4(color,1.);
 }`;
-  const mesh = data.slice(0, end);
+  const mesh = data.subarray(0, end);
   data = null;
   let vao, buffer, program, uniform;
   function draw(gl, view) {
@@ -575,7 +729,21 @@ void main(){
     gl.uniformMatrix4fv(uniform.vp, false, view.vp);
     for (const key of ["sun", "eye", "fog"]) gl.uniform3fv(uniform[key], view[key]);
     gl.uniform1f(uniform.time, view.time);
-    gl.drawArrays(gl.TRIANGLES, 0, end / 10);
+    // Sorted clusters let neighbouring draws share a contiguous vertex range.
+    const [ex, ey, ez] = view.eye;
+    const limit = (315 + max(0, hypot(ex, ey, ez) - R)) ** 2;
+    let start = 0, count = 0;
+    for (const b of batches) {
+      const dx = R * b.n[0] - ex, dy = R * b.n[1] - ey, dz = R * b.n[2] - ez;
+      if (dx * dx + dy * dy + dz * dz <= limit) {
+        if (!count) start = b.first;
+        count += b.count;
+      } else if (count) {
+        gl.drawArrays(gl.TRIANGLES, start, count);
+        count = 0;
+      }
+    }
+    if (count) gl.drawArrays(gl.TRIANGLES, start, count);
     gl.bindVertexArray(old);
     gl.useProgram(previous);
   }
@@ -585,5 +753,5 @@ void main(){
     if (buffer) gl.deleteBuffer(buffer);
     program = vao = buffer = null;
   }
-  return { draw, dispose, landmark, obstacles, mesh };
+  return { draw, dispose, landmark, sites, obstacles, mesh, batches };
 }

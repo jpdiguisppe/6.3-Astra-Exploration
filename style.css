@@ -728,3 +728,141 @@ dd {
     top: 66px;
   }
 }
+
+/* Surface navigation */
+.trek {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(30px, 5vh);
+  padding: 3px;
+  display: flex;
+  gap: 3px;
+}
+.trek i {
+  color: var(--mint);
+}
+#glide[aria-pressed="true"] {
+  background: #adf3db26;
+  color: var(--mint);
+}
+.walkHint {
+  bottom: calc(max(30px, 5vh) + 62px);
+}
+.walkHint b {
+  font-weight: 400;
+}
+.marker {
+  white-space: nowrap;
+}
+main[data-state="surface"] #notice {
+  top: max(136px, 22%);
+  width: max-content;
+}
+#records .row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+}
+#records small {
+  grid-column: 2;
+}
+#records .orb {
+  grid-row: 1/3;
+}
+dialog.mapping {
+  width: min(536px, 94%);
+  padding: 16px 22px 20px;
+}
+#expanse {
+  font: 12px/1.5 var(--mono);
+  color: var(--mint);
+  margin: 3px 0 12px;
+}
+#chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2/1;
+  background: #0c1824;
+  border-radius: 12px;
+  cursor: crosshair;
+  outline: 1px solid var(--line);
+}
+.mapHint {
+  margin: 12px 0;
+}
+#routes {
+  display: grid;
+  gap: 3px;
+}
+#routes button {
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 14px;
+}
+#routes button span {
+  display: inline-block;
+  width: 20px;
+  text-align: center;
+  color: var(--mint);
+  font: 600 13px var(--mono);
+}
+#routes button small {
+  margin-left: auto;
+  color: var(--soft);
+  font: 12px var(--mono);
+}
+#routes button[aria-current="true"] {
+  background: #adf3db18;
+  color: var(--mint);
+}
+@media (max-width: 740px), (pointer: coarse) {
+  .trek kbd {
+    display: none;
+  }
+  .trek button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 620px), (pointer: coarse) {
+  .trek {
+    bottom: 86px;
+  }
+}
+@media (max-width: 470px) {
+  .trek {
+    right: var(--pad);
+    left: auto;
+    bottom: 88px;
+    transform: none;
+  }
+  #leap {
+    right: 146px;
+    bottom: 16px;
+    width: 48px;
+    height: 48px;
+  }
+  dialog.mapping {
+    padding: 12px;
+  }
+  #routes button {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .trek i {
+    display: none;
+  }
+  #lift {
+    padding: 0 9px;
+  }
+  #leap {
+    right: 122px;
+  }
+  #routes button {
+    gap: 4px;
+  }
+}

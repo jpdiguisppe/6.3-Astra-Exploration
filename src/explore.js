@@ -1,4 +1,3 @@
-// Surface coordinates are in metres. Each landing gets its own local reference frame.
 let ground = null,
   passage = null,
   selectedWorld = 0;
@@ -10,18 +9,15 @@ const regions = [
   "Amber dunes",
   "Tidal flats",
 ];
-const markers = [
-  "Verdant Crown",
-  "Glacier Gate",
-  "Cinder Organ",
-  "Spore Cathedral",
-  "Sun Dial",
-  "Tidal Spiral",
-];
+// IDs 0–5 preserve discoveries from the original six landing areas.
+const siteId = (i, j) => i + j * labels.length;
+const totalSites = labels.length * surfaceSiteNames(0).length;
+const foundHere = (i) => surfaceSiteNames(i).filter((_, j) => discovered.has(siteId(i, j))).length;
+const glideHeight = 29;
 const discovered = new Set();
 try {
   for (const i of JSON.parse(localStorage.getItem("astra63.discoveries") || "[]")) {
-    if (Number.isInteger(i) && i >= 0 && i < 6) discovered.add(i);
+    if (Number.isInteger(i) && i >= 0 && i < totalSites) discovered.add(i);
   }
 } catch {}
 
@@ -92,15 +88,21 @@ function changeAltitude() {
 }
 function enterGround(i) {
   const sky = createHorizon(i),
-    terrain = createTerrain(i, sky.sun);
-  const scenery = createScenery(i, terrain.height, sky.sun);
+    R = worldRadii[i],
+    terrain = createTerrain(i, sky.sun, R);
+  const scenery = createScenery(i, terrain.height, sky.sun, R);
   ground = {
     i,
     sky,
     terrain,
     scenery,
-    x: 0,
-    z: 0,
+    R,
+    n: landingSite.n,
+    north: [0, 0, -1],
+    goal: scenery.sites.find((_, j) => !discovered.has(siteId(i, j))) || scenery.landmark,
+    gliding: false,
+    glideBlend: 0,
+    lift: 0,
     yaw: 0,
     pitch: -0.013,
     vy: 0,
@@ -109,7 +111,6 @@ function enterGround(i) {
     dz: 0,
     bob: 0,
     altitude: 26,
-    edge: false,
   };
 }
 function leaveGround() {
@@ -167,7 +168,7 @@ function advancePassage(t) {
     if (ground) {
       root.dataset.state = "surface";
       $("#surfaceUI").hidden = false;
-      $("#phase").textContent = "On foot";
+      refreshGlideUI();
       $("#location").textContent = labels[ground.i];
       $("#details").textContent = regions[ground.i];
       status.textContent = "Landed on " + labels[ground.i];
@@ -201,15 +202,15 @@ $("#joy").addEventListener("pointermove", steer);
 for (const e of ["pointerup", "pointercancel", "lostpointercapture"])
   $("#joy").addEventListener(e, releaseStick);
 function jump() {
-  if (!ground || passage || ground.dy > 0 || ground.vy > 0) return;
+  if (!ground || passage || ground.gliding || ground.lift || ground.dy > 0 || ground.vy > 0) return;
   ground.vy = 5.8;
 }
 function turnGround(dx, dy) {
   ground.yaw += (dx * 2.5) / min(W, H);
   ground.pitch = clamp(ground.pitch + (dy * 2.5) / min(W, H), -1.3, 1.25);
 }
-function collect(i) {
-  discovered.add(i);
+function collect(i, j) {
+  discovered.add(siteId(i, j));
   try {
     localStorage.setItem("astra63.discoveries", JSON.stringify([...discovered]));
   } catch {}
@@ -219,10 +220,28 @@ function collect(i) {
     [i, (i + 2) % 6, (i + 4) % 6].forEach((note, j) => inst.hit(note, now + j * 0.13, 0.8));
   }
   notify(
-    discovered.size === 6
-      ? "All six landmarks discovered"
-      : markers[i] + " discovered · " + discovered.size + " / 6",
+    discovered.size === totalSites
+      ? "All 24 landmarks discovered"
+      : surfaceSiteNames(i)[j] + " discovered · " + discovered.size + " / " + totalSites,
   );
+}
+function refreshGlideUI() {
+  const flying = ground.gliding;
+  $("#phase").textContent = flying ? "Gliding" : "On foot";
+  $("#glide span").textContent = flying ? "Touch down" : "Glide";
+  $("#glide").setAttribute("aria-pressed", String(flying));
+  $("#leap").hidden = flying;
+  $("#stride").textContent = flying ? "Steer" : "Walk";
+  $("#pace").textContent = flying ? "Boost" : "Run";
+  $("#jumpHint").hidden = flying;
+}
+function toggleGlide() {
+  if (!ground || passage || sheet.open) return;
+  ground.gliding = !ground.gliding;
+  ground.lift += ground.dy;
+  ground.dy = ground.vy = ground.dx = ground.dz = 0;
+  refreshGlideUI();
+  canvas.focus({ preventScroll: true });
 }
 function walkSurface(dt) {
   const g = ground;
@@ -233,52 +252,54 @@ function walkSurface(dt) {
   const forward = key("KeyW", "KeyS") + stick.z,
     side = key("KeyD", "KeyA") + stick.x;
   const boost = keys.has("ShiftLeft") || keys.has("ShiftRight") || hypot(stick.z, stick.x) > 0.95;
-  const speed = (boost ? 9.5 : 4.9) / max(1, hypot(forward, side));
+  const pace = g.gliding ? (boost ? 76 : 36) : boost ? 9.5 : 4.9;
+  const speed = pace / max(1, hypot(forward, side));
   const smooth = 1 - Math.exp(-dt * 13);
   g.dx += ((sin(g.yaw) * forward + cos(g.yaw) * side) * speed - g.dx) * smooth;
-  g.dz += ((-cos(g.yaw) * forward + sin(g.yaw) * side) * speed - g.dz) * smooth;
+  g.dz += ((cos(g.yaw) * forward - sin(g.yaw) * side) * speed - g.dz) * smooth;
   const length = hypot(g.dx, g.dz) * dt;
-  g.bob += length * 2.22;
-  const steps = max(1, Math.ceil(length / 0.16));
-  for (let n = 0; n < steps; n++) {
-    let x = g.x + (dt * g.dx) / steps,
-      z = g.z + (dt * g.dz) / steps;
-    for (const obj of g.scenery.obstacles) {
-      const dx = x - obj.x,
-        dz = z - obj.z,
-        r = obj.r + 0.32,
-        d2 = dx * dx + dz * dz;
-      if (d2 < r * r && d2 > 0.000001) {
-        const push = r / sqrt(d2) - 1;
-        x += dx * push;
-        z += dz * push;
-      }
+  const startHeight = g.gliding ? g.terrain.height(g.n) : 0;
+  travel(g, length);
+  if (g.gliding || g.lift > 0) {
+    // Keep camera tilt steady as the clearance varies over uneven ground.
+    if (g.gliding) {
+      const above = max(0, g.lift + startHeight - g.terrain.height(g.n));
+      const blend = 1 - Math.exp(-dt * 4);
+      g.lift = above + (glideHeight - above) * blend;
+      g.glideBlend += (1 - g.glideBlend) * blend;
+    } else {
+      const remaining = max(0, g.lift - dt * max(4, g.lift * 4.8));
+      g.glideBlend *= remaining / g.lift;
+      g.lift = remaining;
     }
-    const range = hypot(x, z),
-      scale = 155 / max(155, range);
-    g.x = x * scale;
-    g.z = z * scale;
-    if (range > 153 && !g.edge) {
-      g.edge = true;
-      notify("Survey boundary · Turn back toward the landing site");
-    }
-    if (range < 148) g.edge = false;
+    if (g.gliding || g.lift > 0) return;
   }
+  g.bob += length * 2.22;
   g.vy -= dt * [10, 8.9, 11.5, 7.1, 10.5, 9.3][g.i];
   g.dy = max(0, g.dy + g.vy * dt);
   if (g.dy === 0) g.vy = 0;
-  const mark = g.scenery.landmark;
-  if (!discovered.has(g.i) && hypot(mark.x - g.x, mark.z - g.z) <= 10) collect(g.i);
+  g.scenery.sites.forEach((site, j) => {
+    if (!discovered.has(siteId(g.i, j)) && arcDistance(g, site) <= 10) collect(g.i, j);
+  });
 }
 function surfaceView(g) {
-  const bob = reduced.matches || g.dy ? 0 : 0.033 * sin(g.bob) * min(1, hypot(g.dx, g.dz) / 4);
-  const h = g.terrain.height(g.x, g.z) + 1.75 + g.altitude + g.dy + bob;
-  const eye = [g.x, h, g.z],
+  const bob = reduced.matches || g.dy || g.lift ? 0 : 0.033 * sin(g.bob) * min(1, hypot(g.dx, g.dz) / 4);
+  const h = g.terrain.height(g.n) + 1.75 + g.altitude + g.dy + g.lift + bob;
+  const eye = gain(g.n, g.R + h),
+    east = tangentEast(g),
     a = g.yaw,
-    b = g.pitch + g.altitude * 0.011;
-  const right = [cos(a), 0, sin(a)],
-    up = [sin(a) * sin(b), cos(b), -cos(a) * sin(b)];
-  const fwd = [sin(a) * cos(b), -sin(b), -cos(a) * cos(b)];
+    b = clamp(g.pitch + g.altitude * 0.011 + g.glideBlend * 0.44, -1.43, 1.48);
+  // The sky is rendered with local vertical as +Y. Transform the same axes
+  // into the planet's frame for geometry, sunlight and the software renderer.
+  const localToWorld = ([x, y, z]) => plus(plus(gain(east, x), gain(g.n, y)), gain(g.north, -z));
+  const skyAxes = {
+    right: [cos(a), 0, sin(a)],
+    up: [sin(a) * sin(b), cos(b), -cos(a) * sin(b)],
+    fwd: [sin(a) * cos(b), -sin(b), -cos(a) * cos(b)],
+  };
+  const right = localToWorld(skyAxes.right),
+    up = localToWorld(skyAxes.up),
+    fwd = localToWorld(skyAxes.fwd);
   const tan = Math.tan((32 * PI) / 180),
     aspect = W / H;
   const vp = new Float32Array(16);
@@ -299,7 +320,11 @@ function surfaceView(g) {
     fwd,
     tan,
     aspect,
-    sun: g.sky.sun,
+    sun: localToWorld(g.sky.sun),
+    localToWorld,
+    skyAxes,
+    // Sine of the depression angle from the local horizontal to the limb.
+    horizonDrop: sqrt(1 - (g.R / (g.R + glideHeight * g.glideBlend + g.altitude)) ** 2),
     fog: g.sky.fog,
     time: sceneTime,
     skyTexture: renderer.textures?.[-2],
@@ -308,17 +333,18 @@ function surfaceView(g) {
 }
 function landmarkHUD(view, g) {
   const el = $(".marker"),
-    m = g.scenery.landmark,
-    dx = m.x - g.x,
-    dz = m.z - g.z,
-    range = hypot(dx, dz);
-  const found = discovered.has(g.i);
-  $("#details").textContent = g.edge ? "Survey boundary" : found ? m.name + " · Logged" : regions[g.i];
-  if (found && range <= 12) {
+    m = g.goal,
+    range = arcDistance(g, m);
+  const j = g.scenery.sites.indexOf(m);
+  const found = j >= 0 && discovered.has(siteId(g.i, j));
+  const home = Math.round(arcDistance(g, landingSite));
+  const details = home + " m from landing · " + foundHere(g.i) + "/4";
+  if ($("#details").textContent !== details) $("#details").textContent = details;
+  if ((found && range <= 12) || (j < 0 && range <= 3)) {
     el.hidden = true;
     return;
   }
-  const bearing = mod(Math.atan2(dx, -dz) - g.yaw + PI, TAU) - PI;
+  const bearing = mod(course(g, m) - g.yaw + PI, TAU) - PI;
   const wide = W >= 660;
   const pad = wide ? 137 : 57;
   const x = clamp(W / 2 + (Math.tan(clamp(bearing, -1.47, 1.47)) * H * 0.5) / view.tan, pad, W - pad);
@@ -342,7 +368,7 @@ function renderSurface() {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.depthMask(false);
     gl.disable(gl.DEPTH_TEST);
-    g.sky.draw(gl, view);
+    g.sky.draw(gl, { ...view, ...view.skyAxes });
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);

@@ -360,7 +360,11 @@ function releaseKeys() {
 }
 window.addEventListener("blur", releaseKeys);
 window.addEventListener("keydown", (ev) => {
-  if (ev.ctrlKey || ev.metaKey || ev.altKey || sheet.open) return;
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (sheet.open) {
+    if (ev.code === "KeyP" && !ev.repeat && !$("#atlas").hidden) sheet.close();
+    return;
+  }
   if (ev.code === "Escape") {
     dismissMenus();
     return;
@@ -382,6 +386,14 @@ window.addEventListener("keydown", (ev) => {
     return;
   }
   if (ground) {
+    if (["KeyG", "KeyP", "KeyH"].includes(ev.code)) {
+      ev.preventDefault();
+      if (ev.repeat) return;
+      if (ev.code === "KeyG") toggleGlide();
+      if (ev.code === "KeyP") openAtlas();
+      if (ev.code === "KeyH") aimAt(landingSite);
+      return;
+    }
     if (ev.code === "Space") {
       ev.preventDefault();
       if (!ev.repeat) jump();

@@ -65,7 +65,7 @@
             </div>
           </div>
           <button class="glass" id="journal" aria-label="Discovery log" title="Discovery log (J)">
-            <i data-icon="book"></i><span id="tally">0 / 6</span>
+            <i data-icon="book"></i><span id="tally">0 / 24</span>
           </button>
           <button class="glass" id="help" aria-label="Controls" title="Controls (?)">
             <i data-icon="help"></i>
@@ -120,7 +120,14 @@
       <div id="surfaceUI" hidden>
         <div id="crosshair"></div>
         <div class="walkHint">
-          <kbd>WASD</kbd> Walk <kbd>Shift</kbd> Run <kbd>Space</kbd> Jump <span>Drag to look</span>
+          <kbd>WASD</kbd> <b id="stride">Walk</b> <kbd>Shift</kbd> <b id="pace">Run</b>
+          <span id="jumpHint"><kbd>Space</kbd> Jump</span> <span>Drag to look</span>
+        </div>
+        <div class="trek glass">
+          <button id="mapButton" title="Planet map (P)"><i data-icon="map"></i>Map<kbd>P</kbd></button>
+          <button id="glide" aria-pressed="false" title="Glide or touch down (G)">
+            <i data-icon="glide"></i><span>Glide</span><kbd>G</kbd>
+          </button>
         </div>
         <button id="lift" class="primary" title="Take off (L)"><i data-icon="launch"></i>Take off</button>
         <div id="joy" aria-label="Drag to walk"><div></div></div>
@@ -152,17 +159,24 @@
             <dt>Full system</dt>
             <dd>H</dd>
           </dl>
-          <h3>On foot</h3>
+          <h3>On a planet</h3>
           <p>
-            Follow the diamond to find each landmark. On touchscreens, use the left stick to walk and drag the
-            view to turn.
+            Walk or glide around the whole globe. Select a point on the map to face it, then follow the
+            diamond. Touch down within 10 m of a landmark to log it. On touchscreens, move with the left stick
+            and drag the view to turn.
           </p>
           <dl>
-            <dt>Walk</dt>
+            <dt>Walk or steer</dt>
             <dd>W A S D</dd>
             <dt>Look</dt>
             <dd>Drag or arrow keys</dd>
-            <dt>Run / jump</dt>
+            <dt>Glide / touch down</dt>
+            <dd>G</dd>
+            <dt>Planet map</dt>
+            <dd>P</dd>
+            <dt>Face landing site</dt>
+            <dd>H</dd>
+            <dt>Run or boost / jump</dt>
             <dd>Shift / Space</dd>
             <dt>Land / take off</dt>
             <dd>L</dd>
@@ -171,6 +185,17 @@
           </dl>
         </div>
         <div id="records" hidden></div>
+        <div id="atlas" hidden>
+          <p id="expanse"></p>
+          <canvas
+            id="chart"
+            width="960"
+            height="480"
+            aria-label="Planet relief map. The white arrow shows your position. Choose a destination on the map or from the list below."
+          ></canvas>
+          <p class="mapHint">Pick a destination to face it. Move forward to follow the diamond.</p>
+          <div id="routes"></div>
+        </div>
       </dialog>
       <div class="sr" data-status aria-live="polite"></div>
       <div data-error role="alert" hidden></div>
@@ -188,8 +213,10 @@
     <script src="src/terrain.js"></script>
     <script src="src/scenery.js"></script>
     <script src="src/ground-soft.js"></script>
+    <script src="src/globe.js"></script>
     <script src="src/explore.js"></script>
     <script src="src/interface.js"></script>
+    <script src="src/atlas.js"></script>
     <script src="src/display.js"></script>
   </body>
 </html>

@@ -1,4 +1,6 @@
 const icons = {
+  map: "M3 5L9 3 15 5 21 3V19L15 21 9 19 3 21ZM9 3V19M15 5V21",
+  glide: "M2 8L12 4 22 8 15 11 12 19 9 11Z M12 4V19",
   play: "M6 4L20 12 6 20Z",
   pause: "M8 5V19M16 5V19",
   mix: "M4 7H7M11 7H20M4 17H13M17 17H20M8 4V10M16 14V20",
@@ -80,8 +82,8 @@ for (const p of bodies) {
   cards.push(btn);
 }
 function updateRecords() {
-  $("#tally").textContent = discovered.size + " / 6";
-  for (let i = 0; i < 6; i++) cards[i].classList.toggle("found", discovered.has(i));
+  $("#tally").textContent = discovered.size + " / " + totalSites;
+  for (let i = 0; i < 6; i++) cards[i].classList.toggle("found", foundHere(i) > 0);
 }
 function updateInstruments() {
   if (passage || ground) return;
@@ -106,11 +108,16 @@ function dismissMenus() {
   mixer.hidden = true;
   $("#mix").setAttribute("aria-expanded", "false");
 }
-function openSheet(log) {
+function prepareSheet() {
   dismissMenus();
   releaseKeys();
   drag = null;
   pointerMap.clear();
+  $("#atlas").hidden = true;
+  sheet.classList.remove("mapping");
+}
+function openSheet(log) {
+  prepareSheet();
   $("#guide").hidden = log;
   $("#records").hidden = !log;
   $("#sheetTitle").textContent = log ? "Discovery log" : "Controls";
@@ -119,23 +126,28 @@ function openSheet(log) {
     list.replaceChildren();
     const hint = document.createElement("p");
     hint.textContent =
-      discovered.size === 6
-        ? "All six landmarks discovered."
-        : "Walk within 10 m of each landmark to record it.";
+      discovered.size === totalSites
+        ? "All 24 landmarks discovered."
+        : "Walk within 10 m of a landmark to log it. Open the planet map to choose your next destination.";
     list.append(hint);
     for (let i = 0; i < 6; i++) {
       const item = document.createElement("div"),
-        found = discovered.has(i);
+        found = foundHere(i);
       item.className = "row" + (found ? " found" : "");
       const title = document.createElement("span"),
         mark = document.createElement("small");
-      title.textContent = labels[i];
-      mark.textContent = found ? "✓ " + markers[i] : "Not yet found";
+      title.textContent = labels[i] + " · " + found + "/4";
+      mark.textContent = found
+        ? surfaceSiteNames(i)
+            .filter((_, j) => discovered.has(siteId(i, j)))
+            .join(" · ")
+        : "Unexplored";
       item.append(badge(i), title, mark);
       list.append(item);
     }
   }
   sheet.showModal();
+  sheet.scrollTop = 0;
 }
 $("#mix").addEventListener("click", () => {
   mixer.hidden = !mixer.hidden;

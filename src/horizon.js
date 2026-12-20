@@ -74,7 +74,7 @@ precision highp float;
 precision highp int;
 uniform sampler2D stars, moonMap;
 uniform vec3 fog,sky,solar,sun,moon,pole;
-uniform float time,radius;
+uniform float time,radius,horizonDrop;
 uniform int world;
 in vec3 worldRay;
 out vec4 frag;
@@ -163,6 +163,8 @@ vec3 ringSky(vec3 col,vec3 rd){
 }
 void main(){
   vec3 rd=normalize(worldRay);
+  // Let the sky dome extend to the curved horizon during climbs.
+  rd=normalize(rd+vec3(0.,horizonDrop,0.));
   float y=max(rd.y,0.);
   float h=1.-exp(-6.3*y);
   float seed=float(world);
@@ -225,6 +227,7 @@ void main(){
         "world",
         "time",
         "radius",
+        "horizonDrop",
       ]) {
         location[name] = gl.getUniformLocation(program, name);
       }
@@ -251,6 +254,7 @@ void main(){
     gl.uniform1i(location.world, i);
     gl.uniform1f(location.time, view.time);
     gl.uniform1f(location.radius, radius);
+    gl.uniform1f(location.horizonDrop, view.horizonDrop);
     gl.uniform3fv(location.fog, fog);
     gl.uniform3fv(location.sky, middle);
     gl.uniform3fv(location.sun, sun);
