@@ -12,7 +12,7 @@
       <canvas
         id="scene"
         tabindex="0"
-        aria-label="Astra Exploration. Drag to look around, choose a planet below, and use Land to explore. Press question mark for controls."
+        aria-label="Astra Exploration. Choose a planet, drag to aim and hold W to fly down to the surface. Press question mark for controls."
       ></canvas>
       <div id="shade"></div>
       <div id="veil"></div>
@@ -85,8 +85,9 @@
       </section>
       <div id="flight">
         <div class="hints">
-          <span><kbd>WASD</kbd> Fly</span><span>Drag to orbit</span><span>Scroll to zoom</span
-          ><span class="touchHelp">Drag to orbit · Pinch to zoom</span>
+          <span><kbd>W</kbd> Fly toward a planet to land</span><span>Drag to aim</span
+          ><span>Scroll to zoom</span>
+          <span class="touchHelp">Choose a planet · Drag to aim · Zoom in to land</span>
         </div>
         <nav class="glass" aria-label="Destinations">
           <button data-act="home" title="Full system (H)" aria-label="Full system">
@@ -119,6 +120,11 @@
       </div>
       <div id="surfaceUI" hidden>
         <div id="crosshair"></div>
+        <div id="approachHint" class="glass">
+          <span><kbd>W</kbd> Forward</span><span><kbd>S</kbd> Reverse</span> <span><kbd>A D</kbd> Strafe</span
+          ><span><kbd>Q E</kbd> Down / up</span>
+          <span class="touchHelp">Drag to aim · Stick to fly</span>
+        </div>
         <div class="walkHint">
           <kbd>WASD</kbd> <b id="stride">Walk</b> <kbd>Shift</kbd> <b id="pace">Run</b>
           <span id="jumpHint"><kbd>Space</kbd> Jump</span> <span>Drag to look</span>
@@ -130,7 +136,7 @@
           </button>
         </div>
         <button id="lift" class="primary" title="Take off (L)"><i data-icon="launch"></i>Take off</button>
-        <div id="joy" aria-label="Drag to walk"><div></div></div>
+        <div id="joy" aria-label="Drag to fly or walk"><div></div></div>
         <button id="leap" class="glass" aria-label="Jump"><i data-icon="jump"></i></button>
       </div>
       <div id="loading" role="status">Entering the system…</div>
@@ -142,9 +148,12 @@
         <div id="guide">
           <h3>In space</h3>
           <p>
-            Choose a planet or click it to follow it. Select <b>Land</b> to descend. In full system view, drag
-            a planet along its orbit to change the rhythm.
+            Choose a planet, drag to line up your approach and hold <b>W</b> to fly all the way down. Drag to
+            steer, release W to hover during approach or hold S to reverse. You'll touch down automatically.
+            You can also zoom in until descent starts. On touchscreens, spread two fingers to zoom in. The
+            Land shortcut takes you to the original landing site.
           </p>
+          <p>In full system view, drag a planet along its orbit to change the rhythm.</p>
           <dl>
             <dt>Look around</dt>
             <dd>Drag</dd>
@@ -178,7 +187,7 @@
             <dd>H</dd>
             <dt>Run or boost / jump</dt>
             <dd>Shift / Space</dd>
-            <dt>Land / take off</dt>
+            <dt>Quick land / take off</dt>
             <dd>L</dd>
             <dt>Music / discovery log</dt>
             <dd>M / J</dd>
@@ -201,6 +210,7 @@
       <div data-error role="alert" hidden></div>
     </main>
     <script src="src/common.js"></script>
+    <script src="src/planet-frame.js"></script>
     <script src="src/sky.js"></script>
     <script src="src/surfaces.js"></script>
     <script src="src/gpu.js"></script>
@@ -215,6 +225,8 @@
     <script src="src/ground-soft.js"></script>
     <script src="src/globe.js"></script>
     <script src="src/explore.js"></script>
+    <script src="src/entry-blend.js"></script>
+    <script src="src/approach.js"></script>
     <script src="src/interface.js"></script>
     <script src="src/atlas.js"></script>
     <script src="src/display.js"></script>

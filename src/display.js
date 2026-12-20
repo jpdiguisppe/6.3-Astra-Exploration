@@ -39,13 +39,16 @@ function ticker(ms) {
   updateBodies();
   for (const p of objects) p.energy = Math.exp(-5 * max(0, t - p.pulse));
   if (passage) advancePassage(t);
+  if (!ground) pilot(t, dt);
   if (ground) {
-    walkSurface(dt);
     try {
-      renderSurface();
+      if (ground.flight) flyApproach(ground, dt);
+      else walkSurface(dt);
+      if (ground) renderSurface(t);
+      else renderer.render(t);
     } catch (e) {
       console.error(e);
-      leaveGround();
+      if (ground) leaveGround();
       passage = null;
       snap();
       restoreOrbitUI();
@@ -54,7 +57,6 @@ function ticker(ms) {
     wake();
     return;
   }
-  pilot(t, dt);
   renderer.render(t);
   hint();
   updateInstruments();
@@ -105,6 +107,7 @@ canvas.addEventListener("webglcontextlost", (ev) => {
   if (playing) stop();
 });
 canvas.addEventListener("webglcontextrestored", () => {
+  if (ground?.flight) endApproach(ground);
   ground = null;
   passage = null;
   restoreOrbitUI();

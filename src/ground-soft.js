@@ -293,7 +293,7 @@ function drawSurface2D(view, ground, canvas) {
           p.y = h * 0.5 - (a.y + (b.y - a.y) * t) * F * p.z;
         }
       }
-      const haze = clamp((pts[0].z + pts[1].z + pts[2].z) / 726);
+      const haze = clamp((pts[0].z + pts[1].z + pts[2].z) / (726 + 9 * view.altitude));
       let fill = 0xff000000;
       for (let t = 0; t < 3; t++) fill |= (rgb[j - g.start + t] * (1 - haze) + fog[t] * haze) << (8 * t);
       triangle(poly[0], poly[1], poly[2], fill);

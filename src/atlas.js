@@ -70,18 +70,19 @@ function drawAtlas(g) {
   ctx.textBaseline = "middle";
   ctx.font = "bold 23px system-ui";
   ctx.lineWidth = 3;
-  if (arcDistance(g, landingSite) > g.R * 0.14) {
+  const [hx, hy] = xy(g.home.n);
+  if (hypot(px - hx, py - hy) > 27) {
     ctx.strokeStyle = "#fff";
-    ctx.strokeRect(w / 2 - 7, h / 2 - 7, 14, 14);
+    ctx.strokeRect(clamp(hx, 10, w - 10) - 7, clamp(hy, 10, h - 10) - 7, 14, 14);
   }
   const targets = [...g.scenery.sites];
-  if (g.goal !== landingSite && !targets.includes(g.goal)) targets.push(g.goal);
+  if (g.goal !== g.home && !targets.includes(g.goal)) targets.push(g.goal);
   targets.forEach((site, j) => {
     const [x, y] = xy(site.n);
     // Keep number labels clear of the player, the landing pad and each other.
     let a = clamp(x, 22, w - 22),
       b = clamp(y, 22, h - 22);
-    const occupied = [[px, py], [w / 2, h / 2], ...g.pins.map((p) => [p.a, p.b])];
+    const occupied = [[px, py], [hx, hy], ...g.pins.map((p) => [p.a, p.b])];
     for (let k = 0; k < 32 && occupied.some(([u, v]) => hypot(a - u, b - v) < 44); k++) {
       const r = 37 + floor(k / 8) * 16;
       a = clamp(x + r * sin(k * 2.4), 22, w - 22);
@@ -139,13 +140,13 @@ function openAtlas() {
   drawAtlas(g);
   const list = $("#routes");
   list.replaceChildren();
-  const targets = [...g.scenery.sites, landingSite];
+  const targets = [...g.scenery.sites, g.home];
   if (!targets.includes(g.goal)) targets.push(g.goal);
   targets.forEach((site, j) => {
     const button = document.createElement("button"),
       code = document.createElement("span"),
       range = document.createElement("small");
-    code.textContent = j < 4 ? String(j + 1) : site === landingSite ? "□" : "×";
+    code.textContent = j < 4 ? String(j + 1) : site === g.home ? "□" : "×";
     range.textContent = Math.round(arcDistance(g, site)) + " m";
     const found = j < 4 && discovered.has(siteId(g.i, j));
     button.append(code, document.createTextNode(site.name + (found ? " ✓" : "")), range);

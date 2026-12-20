@@ -28,6 +28,7 @@ function setAxes() {
   cam.fwd = [-sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch)];
 }
 function snap() {
+  trackBody(null);
   const h = homeView();
   yaw = h.yaw;
   pitch = h.pitch;
@@ -47,6 +48,7 @@ function target() {
 }
 function visit(which, instant = false) {
   if (ground || passage) return;
+  trackBody(null);
   if (Number(which) >= 0) selectedWorld = Number(which);
   dismissMenus();
   hover = -2;
@@ -96,6 +98,7 @@ function visit(which, instant = false) {
 }
 function free() {
   if (mode === "fly") return;
+  if (!transition) trackBody(target());
   transition = null;
   mode = select.value = "fly";
   cameraChanged = true;
@@ -123,10 +126,15 @@ function pilot(t, dt) {
     const center = mix(a.from, target().pos, k);
     center[1] += min(len(sub(a.from, target().pos)) * 0.16, 4.8) * 4 * k * (1 - k);
     cam.eye = plus(plus(center, gain(cam.fwd, -distance)), gain(cam.up, offset));
-    if (u >= 1) transition = null;
+    if (u >= 1) {
+      transition = null;
+      if (keys.has("KeyW") && !passage) free();
+    }
   } else {
     setAxes();
     if (mode === "fly") {
+      followBody();
+      const start = cam.eye;
       const key = (a, b) => Number(keys.has(a)) - Number(keys.has(b));
       const input = plus(plus(gain(cam.fwd, key("KeyW", "KeyS")), gain(cam.right, key("KeyD", "KeyA"))), [
         0,
@@ -142,14 +150,27 @@ function pilot(t, dt) {
       const step = flyStep * (1 - Math.exp(-dt * 14));
       cam.eye = plus(cam.eye, plus(gain(vel, dt), gain(cam.fwd, step)));
       flyStep -= step;
+      if (!sheet.open && !passage && (len(input) > 0 || abs(step) > 0.00001 || len(vel) > 0.1)) {
+        const hit = intercept(start, cam.eye, bodies);
+        if (hit) {
+          beginApproach(hit, len(input) === 0 && step > 0 ? 1 : 0);
+          return;
+        }
+      }
       const d = len(cam.eye);
       if (d > 93) cam.eye = gain(cam.eye, 93 / d);
     } else {
+      const previous = distance;
       distance += (goal - distance) * (1 - Math.exp(-16 * dt));
       if (abs(distance - goal) < 0.0004) distance = goal;
       if (cameraChanged) offset *= Math.exp(-dt * 8.5);
       const center = target().pos;
       cam.eye = plus(plus(center, gain(cam.fwd, -distance)), gain(cam.up, offset));
+      const p = target();
+      if (!passage && !sheet.open && p.i >= 0 && distance < previous && distance <= entryRadius * p.r) {
+        beginApproach({ p, offset: gain(cam.fwd, -min(previous, entryRadius * p.r)) }, 1);
+        return;
+      }
     }
   }
   for (const p of objects) {
@@ -163,7 +184,12 @@ function pilot(t, dt) {
   }
 }
 function zoomBy(change) {
-  if (transition) free();
+  if (ground?.flight) {
+    if (abs(change) > 0.001) ground.flight.cruise = change < 0 ? 1 : -1;
+    return;
+  }
+  // Keep the selected planet centred if zoom arrives during a camera move.
+  if (transition && target().i < 0) free();
   hover = -2;
   cameraChanged = true;
   if (mode === "fly") {
@@ -254,7 +280,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   focusedWorld = -1;
   hover = -2;
   if (pointerMap.size >= 2) {
-    if (!ground) {
+    if (!ground || ground.flight) {
       pinch = pinchLength();
       drag = null;
       wake();
@@ -271,7 +297,7 @@ canvas.addEventListener("pointermove", (ev) => {
   const [x, y] = coords(ev);
   if (pointerMap.has(ev.pointerId)) pointerMap.set(ev.pointerId, [x, y]);
   if (passage) return;
-  if (ground) {
+  if (ground && (!ground.flight || pointerMap.size < 2)) {
     if (drag?.pointer === ev.pointerId) {
       turnGround(x - drag.lastX, y - drag.lastY);
       drag.lastX = x;
@@ -303,10 +329,9 @@ canvas.addEventListener("pointermove", (ev) => {
   } else {
     if (transition) free();
     cameraChanged = true;
-    const speed = mode === "fly" ? 1.65 / min(W, H) : 3.33 / min(W, H),
-      sign = mode === "fly" ? 1 : -1;
-    yaw += (x - drag.lastX) * speed * sign;
-    pitch = clamp(pitch - (y - drag.lastY) * speed * sign, -1.553, 1.553);
+    const speed = (mode === "fly" ? 1.65 : 3.33) / min(W, H);
+    yaw -= (x - drag.lastX) * speed;
+    pitch = clamp(pitch + (y - drag.lastY) * speed, -1.553, 1.553);
   }
   drag.lastX = x;
   drag.lastY = y;
@@ -343,7 +368,7 @@ canvas.addEventListener(
   "wheel",
   (ev) => {
     ev.preventDefault();
-    if (ground || passage) return;
+    if ((ground && !ground.flight) || passage) return;
     const amount = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? H : 1);
     zoomBy(clamp(amount * (ev.ctrlKey ? 0.009 : 0.00185), -0.45, 0.45));
   },
@@ -386,12 +411,19 @@ window.addEventListener("keydown", (ev) => {
     return;
   }
   if (ground) {
+    if (ground.flight) {
+      if (flightKeys.includes(ev.code) || ev.code.startsWith("Arrow") || ev.code.startsWith("Shift")) {
+        ev.preventDefault();
+        keys.add(ev.code);
+      }
+      return;
+    }
     if (["KeyG", "KeyP", "KeyH"].includes(ev.code)) {
       ev.preventDefault();
       if (ev.repeat) return;
       if (ev.code === "KeyG") toggleGlide();
       if (ev.code === "KeyP") openAtlas();
-      if (ev.code === "KeyH") aimAt(landingSite);
+      if (ev.code === "KeyH") aimAt(ground.home);
       return;
     }
     if (ev.code === "Space") {
@@ -400,6 +432,7 @@ window.addEventListener("keydown", (ev) => {
       return;
     }
     if (flightKeys.includes(ev.code) || ev.code.startsWith("Arrow") || ev.code.startsWith("Shift")) {
+      if (ev.repeat && !keys.has(ev.code)) return;
       keys.add(ev.code);
       ev.preventDefault();
       wake();
@@ -420,7 +453,7 @@ window.addEventListener("keydown", (ev) => {
   if (flightKeys.includes(ev.code)) {
     ev.preventDefault();
     keys.add(ev.code);
-    free();
+    if (!(transition && ev.code === "KeyW" && target().i >= 0)) free();
     wake();
     return;
   }

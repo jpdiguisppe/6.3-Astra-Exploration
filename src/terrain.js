@@ -1,3 +1,40 @@
+// Terrain and scenery share one atmospheric model. From above, most of a
+// downward ray is in clear air. Grazing rays traverse much more of the haze.
+const surfaceAirGLSL = `
+  uniform float clearance;
+  float surfaceHaze(float distanceToEye, float facing){
+    float d=distanceToEye*inversesqrt(1.+clearance*clearance/(43.*43.));
+    float haze=mix(smoothstep(7.,277.,d),1.-exp(-d*.0052),.46);
+    haze=mix(haze,1.,smoothstep(280.,470.,d));
+    float limb=1.-clamp(facing,0.,1.);
+    return mix(haze,1.,.59*limb*limb*limb*smoothstep(0.,64.,clearance));
+  }
+`;
+
+// Test a whole patch or prop cluster against the spherical horizon and
+// the four side planes of the camera. A visible summit may hide its base.
+function surfaceVisibility(view, radius, inner) {
+  const [x, y, z] = view.eye,
+    vp = view.vp;
+  const distance = Math.hypot(x, y, z);
+  const horizon = Math.acos(Math.min(1, inner / distance));
+  function plane(axis, sign) {
+    return Math.hypot(vp[3] + sign * vp[axis], vp[7] + sign * vp[axis + 4], vp[11] + sign * vp[axis + 8]);
+  }
+  const mx = Math.max(plane(0, 1), plane(0, -1));
+  const my = Math.max(plane(1, 1), plane(1, -1));
+  return (n, extent, bound) => {
+    if (x * n[0] + y * n[1] + z * n[2] < distance * Math.cos(horizon + extent)) return false;
+    const a = n[0] * radius,
+      b = n[1] * radius,
+      c = n[2] * radius;
+    const w = vp[3] * a + vp[7] * b + vp[11] * c + vp[15];
+    const u = vp[0] * a + vp[4] * b + vp[8] * c + vp[12];
+    const v = vp[1] * a + vp[5] * b + vp[9] * c + vp[13];
+    return Math.abs(u) <= w + mx * bound && Math.abs(v) <= w + my * bound;
+  };
+}
+
 // A closed cube sphere with a continuous, radial walking surface.
 function createTerrain(i, sun, R) {
   const { abs, sin, cos, min, max, floor, sqrt, exp } = Math;
@@ -224,7 +261,11 @@ function createTerrain(i, sun, R) {
   // Conservative angular horizon culling. Include the half-diagonal of a
   // chart tile, its tallest summit, and the observer's altitude.
   const inner = minRadius - 0.15;
-  for (const patch of patches) patch.horizon = Math.acos(inner / patch.peak) + 0.19;
+  for (const patch of patches) {
+    const relief = max(R - inner, patch.peak - R);
+    patch.horizon = Math.acos(inner / patch.peak) + 0.19;
+    patch.bound = sqrt(relief * relief + R * patch.peak * 0.19 * 0.19);
+  }
 
   function height(dir) {
     const x = abs(dir[0]),
@@ -333,12 +374,15 @@ function createTerrain(i, sun, R) {
     N=normalAO.xyz;
     gl_Position=vp*vec4(world,1.);
     float light=1.;
-    if(gl_Position.w>-.1 && abs(gl_Position.x)<gl_Position.w+12.){
+    if(max(abs(gl_Position.x),abs(gl_Position.y))<gl_Position.w+16.){
       float t=3.5;
       for(int j=0;j<8;j++){
         vec3 p=world+sun*t;
-        float gap=length(p)-radius-elevation(p)+.31;
+        float above=length(p)-radius;
+        if(above>64.) break;
+        float gap=above-elevation(p)+.31;
         light=min(light,clamp(.5+gap/(.65+.095*t),0.,1.));
+        if(light==0.) break;
         t*=1.59;
       }
     }
@@ -350,6 +394,7 @@ function createTerrain(i, sun, R) {
   uniform vec3 eye,sun,fog;
   uniform sampler2D stone;
   uniform float time,radius;
+  ${surfaceAirGLSL}
   in vec3 world;
   in vec3 N;
   in vec2 shadowAO;
@@ -364,6 +409,7 @@ function createTerrain(i, sun, R) {
     vec3 n=normalize(N);
     vec3 up=normalize(world);
     float altitude=length(world)-radius;
+    float aerial=smoothstep(18.,104.,clearance);
     vec3 weights=up*up;
     weights*=weights;
     weights/=dot(weights,vec3(1.));
@@ -402,8 +448,8 @@ function createTerrain(i, sun, R) {
       base=mix(vec3(.12,.097,.115),vec3(.39,.217,.15),lightSoil);
       float edges=strata.g+.14*(chips.r-.48)+.16*(grit.r-.5);
       float activeLava=smoothstep(.41,.66,mass.r+.13*(chips.r-.5));
-      float hot=activeLava*(1.-smoothstep(.004,.06,edges));
-      float glow=activeLava*(1.-smoothstep(.0,.26,edges));
+      float hot=activeLava*(1.-smoothstep(.004,.06+.05*aerial,edges));
+      float glow=activeLava*(1.-smoothstep(.0,.26+.07*aerial,edges));
       float heat=.87+.13*sin(time*1.7+world.x*.44+world.z*.72);
       emit=heat*(vec3(1.36,.45,.046)*hot+vec3(.59,.046,.004)*glow);
       micro+=.14*smoothstep(.04,.13,edges)+.11*chips.b;
@@ -437,25 +483,26 @@ function createTerrain(i, sun, R) {
     n=normalize(n-.062*grad*(1.-smoothstep(13.,60.,d)));
     base=mix(base,rock,cliff);
     base*=.89+.27*(uneven-.5)+.21*chips.r+.11*grain+.22*pebbles-.075*jagged;
-    float sunlight=smoothstep(.04,.985,shadowAO.x);
+    base*=1.+aerial*(.18*(lightSoil-.5)+.11*smoothstep(1.,24.,altitude));
+    float night=aerial*(1.-smoothstep(-.15,.16,dot(up,sun)));
+    float sunlight=smoothstep(.04,.985,shadowAO.x)*(1.-night);
     float diffuse=max(dot(sun,n),0.)*sunlight;
     float shine=pow(max(dot(reflect(-sun,n),V),0.),gloss)*spec*sunlight;
     vec3 sky=mix(fog,vec3(.64,.74,.87),.48);
     vec3 ambient=sky*(.26+.29*max(dot(n,up),0.))+.08;
+    ambient*=mix(vec3(1.),vec3(.35,.42,.59),night);
     vec3 col=base*(ambient+vec3(.83,.754,.66)*diffuse)*shadowAO.y+shine+emit;
     #if WORLD == 5
       col=mix(col,fog,pool*.52*pow(1.-max(dot(V,n),0.),3.));
     #endif
-    float haze=smoothstep(7.,277.,d);
-    haze=mix(haze,1.-exp(-d*.0052),.46);
-    haze=mix(haze,1.,smoothstep(280.,470.,d));
+    float haze=surfaceHaze(d,dot(V,up));
     fragColor=vec4(mix(col,fog,haze),1.);
   }`;
   let program, vao, vbo, ibo, tex, topo, loc;
   function setup(gl) {
     program = groundProgram(gl, vert, frag);
     loc = {};
-    for (const name of ["vp", "eye", "sun", "fog", "time", "stone", "radius", "topo"])
+    for (const name of ["vp", "eye", "sun", "fog", "time", "stone", "radius", "topo", "clearance"])
       loc[name] = gl.getUniformLocation(program, name);
     const oldArray = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
     vao = gl.createVertexArray();
@@ -503,19 +550,17 @@ function createTerrain(i, sun, R) {
     gl.uniform1i(loc.stone, 0);
     gl.uniform1i(loc.topo, 1);
     gl.uniform1f(loc.radius, R);
+    gl.uniform1f(loc.clearance, view.altitude ?? 0);
     gl.uniformMatrix4fv(loc.vp, false, view.vp);
     gl.uniform3fv(loc.eye, view.eye);
     gl.uniform3fv(loc.sun, view.sun);
     gl.uniform3fv(loc.fog, view.fog);
     if (loc.time !== null) gl.uniform1f(loc.time, view.time);
-    const [x, y, z] = view.eye;
-    const dist = sqrt(x * x + y * y + z * z);
-    const cutoff = Math.acos(min(1, inner / dist));
+    const visible = surfaceVisibility(view, R, inner);
     let begin = 0,
       total = 0;
     for (const p of patches) {
-      const d = p.dir;
-      if (d[0] * x + d[1] * y + d[2] * z >= dist * cos(cutoff + p.horizon)) {
+      if (visible(p.dir, p.horizon, p.bound)) {
         if (!total) begin = p.start;
         total += p.count;
       } else if (total) {

@@ -34,6 +34,7 @@ function createFallback(canvas) {
       m = maps[idx];
     const solar = idx === -1,
       ring = idx === 4,
+      frame = idx >= 0 ? planetFrame(idx, planetTime(idx)) : null,
       tint = idx < 0 ? fire : palette[idx];
     let x0 = 0,
       x1 = W,
@@ -85,15 +86,14 @@ function createFallback(canvas) {
       L = -p.pos[0] / dist;
       M = -p.pos[1] / dist;
       N = -p.pos[2] / dist;
-      plane = 0.34 * X + 0.91 * Y + 0.24 * Z;
+      if (ring) plane = frame.axis[0] * X + frame.axis[1] * Y + frame.axis[2] * Z;
     }
     if (x1 <= x0 || y1 <= y0) return;
     const s = min(size / max(x1 - x0, y1 - y0), p ? max(1.6, D) : 1);
     const w = max(1, Math.round((x1 - x0) * s)),
       h = max(1, Math.round((y1 - y0) * s));
     const sx = (x1 - x0) / w / F,
-      sy = (y1 - y0) / h / F,
-      spin = sceneTime * (solar ? 0.009 : 0.018);
+      sy = (y1 - y0) / h / F;
     const key = [...a, ...b, F, W, H].join(",");
     if (!p && stamp === key) {
       c.drawImage(sky.canvas, 0, 0, w, h, 0, 0, W, H);
@@ -121,7 +121,7 @@ function createFallback(canvas) {
           det = q * q - len * k;
         const d = det >= 0 && q > 0 ? (q - sqrt(det)) / len : Infinity;
         if (ring) {
-          const h0 = plane / (0.34 * x + 0.91 * y + 0.24 * z);
+          const h0 = plane / (frame.axis[0] * x + frame.axis[1] * y + frame.axis[2] * z);
           if (h0 > 0 && h0 < d) {
             const rx = (h0 * x - X) / r,
               ry = (h0 * y - Y) / r,
@@ -142,7 +142,18 @@ function createFallback(canvas) {
         const nx = (d * x - X) / r,
           ny = (d * y - Y) / r,
           nz = (d * z - Z) / r;
-        const at = m ? sampleAt(m, nx, ny, nz, spin) : 0;
+        let at = 0;
+        if (m && solar) at = sampleAt(m, nx, ny, nz, sceneTime * 0.009);
+        else if (m) {
+          const { textureX: u, axis: v, textureZ: w } = frame;
+          at = sampleAt(
+            m,
+            nx * u[0] + ny * u[1] + nz * u[2],
+            nx * v[0] + ny * v[1] + nz * v[2],
+            nx * w[0] + ny * w[1] + nz * w[2],
+            0,
+          );
+        }
         const lum = solar ? 1 : 0.11 + 1.04 * sqrt(max(0, nx * L + ny * M + nz * N));
         const rim = pow(clamp(1 - sqrt(det / len) / r), 3) * (0.35 + 0.5 * lum);
         for (let n = 0; n < 3; n++)

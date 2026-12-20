@@ -91,6 +91,7 @@ function updateInstruments() {
     key = mode + "-" + i;
   if (root.dataset.view === key) return;
   root.dataset.view = key;
+  root.classList.toggle("aiming", mode === "fly" || Number(mode) >= 0);
   $("#land span").textContent = "Land on " + labels[i];
   $("[data-act=home]").setAttribute("aria-pressed", String(mode === "system"));
   for (let n = 0; n < 6; n++) cards[n].setAttribute("aria-pressed", String(mode === String(n)));
@@ -99,7 +100,7 @@ function updateInstruments() {
   $("#location").textContent = mode === "fly" ? "Astra" : mode === "-1" ? "Sun" : labels[i];
   $("#details").textContent =
     mode === "fly"
-      ? "WASD to fly · Q / E for height"
+      ? "Aim at a planet · Hold W to land"
       : mode === "-1"
         ? "Star · No landing site"
         : regions[i] + " · " + names[i];

@@ -56,7 +56,7 @@ function landingTarget() {
   return selectedWorld;
 }
 function changeAltitude() {
-  if (passage || sheet.open) return;
+  if (passage || ground?.flight || sheet.open) return;
   const depart = !!ground,
     i = depart ? ground.i : landingTarget();
   selectedWorld = i;
@@ -98,6 +98,7 @@ function enterGround(i) {
     scenery,
     R,
     n: landingSite.n,
+    home: landingSite,
     north: [0, 0, -1],
     goal: scenery.sites.find((_, j) => !discovered.has(siteId(i, j))) || scenery.landmark,
     gliding: false,
@@ -114,6 +115,7 @@ function enterGround(i) {
   };
 }
 function leaveGround() {
+  if (ground.flight) endApproach(ground);
   if (gl) {
     for (const module of [ground.sky, ground.terrain, ground.scenery]) module.dispose(gl);
     gl.depthFunc(gl.LESS);
@@ -206,6 +208,11 @@ function jump() {
   ground.vy = 5.8;
 }
 function turnGround(dx, dy) {
+  if (ground.flight) {
+    const scale = 1.65 / min(W, H);
+    steerApproach(ground.flight, dx * scale, dy * scale);
+    return;
+  }
   ground.yaw += (dx * 2.5) / min(W, H);
   ground.pitch = clamp(ground.pitch + (dy * 2.5) / min(W, H), -1.3, 1.25);
 }
@@ -282,7 +289,7 @@ function walkSurface(dt) {
     if (!discovered.has(siteId(g.i, j)) && arcDistance(g, site) <= 10) collect(g.i, j);
   });
 }
-function surfaceView(g) {
+function surfaceView(g, flightAxes = null, terrainWeight = 1) {
   const bob = reduced.matches || g.dy || g.lift ? 0 : 0.033 * sin(g.bob) * min(1, hypot(g.dx, g.dz) / 4);
   const h = g.terrain.height(g.n) + 1.75 + g.altitude + g.dy + g.lift + bob;
   const eye = gain(g.n, g.R + h),
@@ -292,15 +299,23 @@ function surfaceView(g) {
   // The sky is rendered with local vertical as +Y. Transform the same axes
   // into the planet's frame for geometry, sunlight and the software renderer.
   const localToWorld = ([x, y, z]) => plus(plus(gain(east, x), gain(g.n, y)), gain(g.north, -z));
-  const skyAxes = {
-    right: [cos(a), 0, sin(a)],
-    up: [sin(a) * sin(b), cos(b), -cos(a) * sin(b)],
-    fwd: [sin(a) * cos(b), -sin(b), -cos(a) * cos(b)],
-  };
+  const worldToLocal = (v) => [dot(v, east), dot(v, g.n), -dot(v, g.north)];
+  const skyAxes = flightAxes
+    ? {
+        right: worldToLocal(flightAxes.right),
+        up: worldToLocal(flightAxes.up),
+        fwd: worldToLocal(flightAxes.fwd),
+      }
+    : {
+        right: [cos(a), 0, sin(a)],
+        up: [sin(a) * sin(b), cos(b), -cos(a) * sin(b)],
+        fwd: [sin(a) * cos(b), -sin(b), -cos(a) * cos(b)],
+      };
   const right = localToWorld(skyAxes.right),
     up = localToWorld(skyAxes.up),
     fwd = localToWorld(skyAxes.fwd);
-  const tan = Math.tan((32 * PI) / 180),
+  const orbitTan = 0.5 / 0.988;
+  const tan = orbitTan + (Math.tan((32 * PI) / 180) - orbitTan) * terrainWeight,
     aspect = W / H;
   const vp = new Float32Array(16);
   // Perspective transform, looking along the positive camera forward vector.
@@ -314,6 +329,7 @@ function surfaceView(g) {
   vp.set([-dot(eye, X), -dot(eye, Y), B - A * dot(eye, fwd), -dot(eye, fwd)], 12);
   return {
     vp,
+    altitude: g.altitude + g.lift + g.dy,
     eye,
     right,
     up,
@@ -337,7 +353,7 @@ function landmarkHUD(view, g) {
     range = arcDistance(g, m);
   const j = g.scenery.sites.indexOf(m);
   const found = j >= 0 && discovered.has(siteId(g.i, j));
-  const home = Math.round(arcDistance(g, landingSite));
+  const home = Math.round(arcDistance(g, g.home));
   const details = home + " m from landing · " + foundHere(g.i) + "/4";
   if ($("#details").textContent !== details) $("#details").textContent = details;
   if ((found && range <= 12) || (j < 0 && range <= 3)) {
@@ -356,9 +372,26 @@ function landmarkHUD(view, g) {
   el.style.top = clamp(H * 0.148, 100, H * 0.36) + "px";
   el.hidden = false;
 }
-function renderSurface() {
-  const g = ground,
-    view = surfaceView(g);
+function renderSurface(t) {
+  const g = ground;
+  if (g.flight) {
+    const { view, fraction } = approachView(g);
+    // Match the field of view of the orbit and surface renderers throughout
+    // the blend. Restore it before handing control back to space navigation.
+    const zoom = cam.zoom;
+    cam.zoom = H / (2 * view.tan);
+    try {
+      renderApproach(g, view, t, fraction);
+    } finally {
+      cam.zoom = zoom;
+    }
+    return;
+  }
+  const view = surfaceView(g);
+  drawGround(g, view);
+  if (!passage) landmarkHUD(view, g);
+}
+function drawGround(g, view) {
   if (gl) {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.bindVertexArray(null);
@@ -375,5 +408,4 @@ function renderSurface() {
     g.terrain.draw(gl, view);
     g.scenery.draw(gl, view);
   } else drawSurface2D(view, g, canvas);
-  if (!passage) landmarkHUD(view, g);
 }

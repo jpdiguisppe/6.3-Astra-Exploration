@@ -51,7 +51,7 @@ in vec3 ray;
 out vec4 frag;
 uniform sampler2D tex;
 uniform int pass;
-uniform float spin;
+uniform mat3 textureFrame;
 vec2 mapping(vec3 n){return vec2(.5+atan(n.x,-n.z)/TAU,.5-asin(clamp(n.y,-1.,1.))/PI);}
 vec3 sampleSphere(vec2 uv){
   vec2 dx=dFdx(uv),dy=dFdy(uv);
@@ -91,7 +91,7 @@ void main(){
       float lightshaft=pow(abs(cos(a)),220.)*.22*exp(-.43*h);
       vec3 halo=warm*(.76*exp(-12.*h)+.39*flicker*exp(-3.5*h)+lightshaft);
       halo+=amber*((.46+.17*pulse)*exp(-1.42*h)+.136*exp(-.49*h));
-      frag=vec4(halo,1.);
+      frag=vec4(halo*smoothstep(0.,radius*.6,d),1.);
     }else{
       float lit=clamp(dot(normalize(-center),normalize(-across))+.27,.09,1.);
       vec3 rim=mix(tint,bright,.27);
@@ -122,9 +122,7 @@ void main(){
   if(hit<=.02)discard;
   gl_FragDepth=1.0001-.02/(hit*dot(v,view[2]));
   vec3 n=normalize(-across/radius-front*v);
-  vec3 east=normalize(cross(axis,vec3(0.,0.,1.)));
-  vec3 local=vec3(dot(n,east),dot(n,axis),dot(n,cross(east,axis)));
-  vec2 uv=mapping(local);uv.x+=spin;
+  vec2 uv=mapping(n*textureFrame);
   vec3 raw=sampleSphere(uv);
   if(kind<0){
     vec3 heat=raw*1.13+warm*(.085+.15*pulse);
@@ -284,15 +282,6 @@ void main(){
     rgb("bright", light);
     rgb("amber", orange);
   }
-  const spinAxis = [
-    [0.1, 0.97, 0.1],
-    [-0.29, 0.93, 0.18],
-    [0.12, 0.95, 0.16],
-    [-0.32, 0.94, -0.08],
-    [0.22, 0.96, 0.03],
-    [0.36, 0.84, -0.11],
-    [0.16, 0.96, 0.32],
-  ].map(unit);
   function body(p, pass, t) {
     const reach = p.r * (pass === 1 ? (p.i < 0 ? 9 : 4) : pass === 3 ? 2.12 : 1.001);
     const [x, y, z] = project(p.pos);
@@ -316,9 +305,16 @@ void main(){
     fl("radius", p.r);
     fl("pulse", p.energy);
     v3("center", p.pos);
-    v3("axis", spinAxis[p.i + 1]);
+    const frame = planetFrame(p.i, p.i < 0 ? sceneTime : planetTime(p.i));
+    v3("axis", frame.axis);
     rgb("tint", p.i < 0 ? fire : palette[p.i]);
-    fl("spin", p.i < 0 ? 0.006 * sceneTime : 0.009 * sceneTime * (1 + 0.19 * (p.i % 3)) + p.i * 0.147);
+    if (pass === 2) {
+      gl.uniformMatrix3fv(planet.at("textureFrame"), false, [
+        ...frame.textureX,
+        ...frame.axis,
+        ...frame.textureZ,
+      ]);
+    }
     gl.bindTexture(gl.TEXTURE_2D, textures[p.i]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

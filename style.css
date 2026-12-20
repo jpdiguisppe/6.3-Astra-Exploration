@@ -866,3 +866,68 @@ dialog.mapping {
     gap: 4px;
   }
 }
+
+/* Orbital aiming and atmospheric flight */
+main.aiming[data-state="orbit"]::after,
+main[data-state="approach"] #crosshair::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid #edffffd6;
+  border-radius: 50%;
+  box-shadow:
+    0 1px 5px #01071c60,
+    inset 0 1px 4px #01071c52;
+  pointer-events: none;
+}
+#approachHint,
+main[data-state="approach"] #surfaceUI :is(.walkHint, .trek, #lift, #leap) {
+  display: none;
+}
+main[data-state="approach"] #approachHint {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  bottom: max(32px, 5vh);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 15px 20px;
+  pointer-events: none;
+}
+main[data-state="approach"] .readout {
+  bottom: max(32px, 5vh);
+}
+@media (max-width: 980px) {
+  main[data-state="approach"] .readout {
+    bottom: 104px;
+  }
+}
+@media (pointer: coarse), (max-width: 620px) {
+  main[data-state="approach"] #approachHint {
+    right: var(--pad);
+    left: auto;
+    transform: none;
+    bottom: 32px;
+    padding: 12px;
+  }
+  #approachHint span:not(.touchHelp) {
+    display: none;
+  }
+  main[data-state="approach"] .readout {
+    bottom: 145px;
+  }
+}
+@media (max-height: 520px) and (max-width: 980px) {
+  main[data-state="approach"] .readout {
+    top: 66px;
+    bottom: auto;
+  }
+}
