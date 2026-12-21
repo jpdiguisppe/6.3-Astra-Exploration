@@ -1025,3 +1025,919 @@ dialog.listening {
     text-align: center;
   }
 }
+
+/* Flight deck */
+:root {
+  --sun: #ffda94;
+  --mint: #97f6eb;
+  --panel: #061323bb;
+  --line: #b6ecff37;
+  --edge: clamp(24px, 7vw, 140px);
+}
+#pathFX,
+#ship,
+#opening,
+#raceUI {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#opening,
+#raceUI,
+[data-intro] #flight,
+[data-intro] .readout,
+[data-intro] .wordmark,
+[data-intro] .audio,
+[data-intro] #journal,
+[data-intro] .hover,
+[data-intro] #notice,
+[data-race] .wordmark,
+[data-race] .audio,
+[data-race] #journal,
+[data-race] #help,
+[data-race] #flight,
+[data-race] .readout,
+[data-race] #notice,
+[data-race] .marker,
+[data-race] #surfaceUI {
+  display: none;
+}
+[data-intro] #opening,
+[data-race] #raceUI {
+  display: block;
+}
+[data-intro] #scene,
+[data-race] #scene {
+  pointer-events: none;
+}
+[data-intro] header,
+[data-race] header {
+  justify-content: flex-end;
+}
+:is(#opening, #raceUI) button,
+.wordmark {
+  pointer-events: auto;
+}
+#menu {
+  text-align: left;
+  padding: 0;
+  border-radius: 0;
+}
+#menu:hover {
+  background: none;
+  color: var(--sun);
+}
+button,
+select,
+.glass,
+.hover {
+  border-radius: 7px;
+}
+nav.glass {
+  border-radius: 12px !important;
+}
+button#sound {
+  color: #fff;
+}
+#sound[aria-pressed="false"] {
+  color: #bfcddd;
+}
+[data-intro] #shade {
+  background:
+    linear-gradient(90deg, #02091296, transparent 60%),
+    linear-gradient(0deg, #0208188c, transparent 24%, transparent 83%, #01041155);
+}
+[data-intro] .utility,
+.step {
+  gap: 12px;
+}
+:is([data-intro], [data-race]) .utility .glass,
+.step,
+#hold {
+  width: 43px;
+  height: 43px;
+  border: 1px solid #dbecff44;
+  border-radius: 50%;
+  background: #06111f66;
+  color: #ebf4fe;
+}
+:is([data-intro], [data-race]) .utility .glass:hover,
+.step:hover,
+#hold:hover {
+  border-color: var(--sun);
+  color: var(--sun);
+}
+.titleBlock {
+  position: absolute;
+  left: var(--edge);
+  top: 49%;
+  transform: translateY(-50%);
+  width: min(39vw, 69vh, 720px);
+}
+.brand {
+  filter: drop-shadow(0 3px 14px #03102166);
+  color: #fffcf4;
+}
+.brand svg {
+  width: 100%;
+  display: block;
+}
+.subtitle {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5%;
+  font:
+    500 min(1.2vw, 2.15vh, 23px) / 1.3 "Helvetica Neue",
+    Arial,
+    sans-serif;
+  text-indent: 0.68em;
+  letter-spacing: 0.68em;
+  text-transform: uppercase;
+  margin-top: 4%;
+  color: #ffe1ac;
+}
+.subtitle::before,
+.subtitle::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #edc186);
+}
+.subtitle::after {
+  transform: rotate(180deg);
+}
+.launchers {
+  margin-top: clamp(34px, 8.5vh, 105px);
+  display: grid;
+  gap: 6px;
+  width: min(78%, 315px);
+}
+.launchers button,
+.call,
+#raceSheet button {
+  justify-content: flex-start;
+  gap: 1em;
+  padding: 0 1.4em;
+  min-height: clamp(43px, 6.2vh, 64px);
+  border-radius: 5px;
+  font-size: clamp(15px, 1.25vw, 20px);
+  letter-spacing: 0.02em;
+}
+.launchers button:not(.call) {
+  text-shadow: 0 1px 7px #000;
+  color: #f3f8ff;
+}
+.launchers button:not(.call) i {
+  color: #bfdee8;
+}
+.launchers svg,
+.call svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+.call {
+  min-height: 50px;
+  font-weight: 650;
+  background: linear-gradient(112deg, #ffecc4, #ffd897 70%, #ffca78);
+  color: #201b14;
+  box-shadow:
+    0 0 30px #ffbf5921,
+    inset 0 0 0 1px #fff4;
+}
+.call:enabled:hover {
+  background: #ffeed0;
+  box-shadow: 0 0 32px #ffc17459;
+}
+.call i:last-child {
+  margin-left: auto;
+}
+#launch {
+  min-height: clamp(50px, 7.3vh, 76px);
+  margin-bottom: 6px;
+}
+#edition,
+.eyebrow,
+#pips,
+#gateCount,
+#chain,
+#speedometer span,
+#hitCue {
+  font: 600 11px/1.35 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+#edition {
+  position: absolute;
+  left: var(--edge);
+  bottom: 6.6%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #c6d2e0;
+}
+#edition i {
+  color: var(--sun);
+}
+#edition b {
+  width: 27px;
+  height: 1px;
+  background: var(--line);
+}
+.planetPicker {
+  position: absolute;
+  bottom: 6%;
+  right: 5.5%;
+  text-align: center;
+  width: 228px;
+  pointer-events: auto;
+  text-shadow: 0 2px 10px #030717;
+}
+.eyebrow {
+  color: var(--sun);
+}
+.planetChoice,
+#pips {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.planetChoice {
+  margin-top: 7px;
+}
+.step {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  background: transparent;
+}
+.step svg {
+  width: 16px;
+  height: 16px;
+}
+#routeName {
+  font-weight: 500;
+  font-size: 24px;
+  letter-spacing: 0.005em;
+}
+#pips {
+  justify-content: center;
+  gap: 0;
+  margin-top: 5px;
+}
+#pips button {
+  width: 28px;
+  padding: 0;
+  min-height: 24px;
+}
+#pips button::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: #f1fcff59;
+  transform: rotate(45deg);
+}
+#pips button[data-earned]::before {
+  background: var(--mint);
+}
+#pips button[aria-pressed="true"]::before {
+  background: var(--sun);
+  box-shadow:
+    0 0 12px #ffc063,
+    0 0 0 2px #1b1b24,
+    0 0 0 3px #ffce82;
+}
+#loading {
+  z-index: 7;
+}
+#raceUI {
+  text-shadow:
+    0 1px 5px #0009,
+    0 2px 17px #020514;
+}
+#trackHud,
+#points,
+#hold,
+#gates,
+#speedometer,
+#pilotCues,
+#meter,
+#hitCue,
+#launchGuide {
+  position: absolute;
+}
+#trackHud {
+  top: 4vh;
+  left: var(--pad);
+}
+#stageWorld,
+#scoreNumber,
+#speedValue {
+  display: block;
+  font-weight: 530;
+  font-size: clamp(24px, 2.4vw, 38px);
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+#points {
+  right: var(--pad);
+  bottom: 5vh;
+  text-align: right;
+}
+#speedometer {
+  left: var(--pad);
+  bottom: 5vh;
+}
+#speedometer span,
+#chain {
+  color: #e3faff;
+}
+#hold {
+  top: max(env(safe-area-inset-top), clamp(16px, 3.8vh, 34px));
+  right: calc(var(--pad) + 110px);
+  backdrop-filter: blur(12px);
+}
+#gates,
+#hitCue,
+#meter,
+#pilotCues,
+#launchGuide {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#gates {
+  width: clamp(200px, 30vw, 550px);
+  top: 4.5vh;
+}
+#strips {
+  display: flex;
+  gap: clamp(2px, 0.3vw, 6px);
+  align-items: center;
+  height: 17px;
+  transform: skew(-19deg);
+}
+#strips b {
+  flex: 1;
+  height: 6px;
+  background: #10203788;
+  border: 1px solid #fdfcff77;
+  border-radius: 1px;
+  box-shadow: 0 0 7px #02122f29;
+}
+#strips .beat {
+  background: white;
+  height: 12px;
+  box-shadow: 0 0 9px #fffa;
+}
+#strips .missed {
+  background: #d9685e;
+}
+#strips .played {
+  background: var(--mint);
+}
+#strips .centre {
+  background: var(--sun);
+  height: 12px;
+  box-shadow: 0 0 9px #ffc36b99;
+}
+#gateCount {
+  display: block;
+  margin-top: 6px;
+}
+#meter {
+  width: clamp(184px, 17vw, 390px);
+  height: 4px;
+  bottom: calc(4vh + 46px);
+  background: #030f2677;
+  box-shadow: 0 0 0 1px #edffff44;
+}
+#fuel {
+  background: var(--mint);
+  height: 100%;
+  transform-origin: left;
+  box-shadow: 0 0 15px var(--mint);
+}
+#pilotCues {
+  bottom: 4vh;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  white-space: nowrap;
+}
+#pilotCues button,
+.keyCues {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 0;
+  text-shadow: inherit;
+}
+#pilotCues button.active {
+  color: var(--mint);
+}
+#hitCue {
+  top: 16vh;
+  color: white;
+  font-size: 15px;
+  letter-spacing: 0.18em;
+}
+#hitCue[data-grade="2"] {
+  color: #fff5c9;
+}
+#launchGuide {
+  bottom: 5%;
+  display: grid;
+  justify-items: center;
+  width: min(92%, 680px);
+  gap: 15px;
+}
+#guideText {
+  font-size: 15px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+#go {
+  gap: 1.2em;
+  min-height: 48px;
+  justify-content: center;
+}
+#go kbd {
+  border-color: #24150036;
+  background: none;
+}
+[data-race="ready"] #shade {
+  background: linear-gradient(#01102488, transparent 26%, transparent 56%, #010816c9);
+}
+[data-race="ready"] :is(#points, #speedometer, #meter, #pilotCues, #hold) {
+  display: none;
+}
+[data-race]:not([data-race="ready"]) #launchGuide {
+  display: none;
+}
+[data-race="paused"] #hitCue,
+[data-race="finished"] #hitCue {
+  display: none;
+}
+#raceSheet {
+  display: grid;
+  gap: 6px;
+}
+#raceSheet button {
+  font-size: 15px;
+  min-height: 44px;
+}
+#raceSheet button:not(.call) {
+  background: #d2e4ff0c;
+}
+#raceSheet button:not(.call):hover {
+  background: #d2e4ff20;
+}
+#summary {
+  padding: 10px 0 8px;
+  line-height: 1.5;
+  color: var(--soft);
+}
+#summary strong {
+  color: var(--sun);
+  font-size: 28px;
+  display: block;
+  font-weight: 500;
+}
+#summary p {
+  margin: 6px 0;
+}
+#recordsExtra {
+  margin: 7px 0 19px;
+}
+#recordsExtra button {
+  font-size: 13px;
+  border: 1px solid var(--line);
+  min-height: 36px;
+}
+#recordsExtra .bests {
+  margin: 8px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#recordsExtra .bests button {
+  justify-content: space-between;
+  text-align: left;
+  padding: 0 9px;
+  font-weight: 400;
+}
+.bests b {
+  font: 12px var(--mono);
+  color: var(--sun);
+}
+@media (max-aspect-ratio: 1/1) {
+  .titleBlock {
+    top: 11%;
+    transform: none;
+    width: min(72vw, 53vh);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .subtitle {
+    font-size: min(2.45vw, 1.7vh);
+  }
+  .launchers {
+    position: fixed;
+    top: 55vh;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    width: min(78vw, 334px);
+    gap: 0;
+  }
+  .launchers button {
+    justify-content: center;
+    font-size: 16px;
+    min-height: clamp(35px, 5.6vh, 57px);
+  }
+  #launch {
+    min-height: clamp(40px, 6.4vh, 65px);
+  }
+  [data-intro] #launch i:last-child {
+    margin-left: 0;
+  }
+  .planetPicker {
+    bottom: auto;
+    top: 53%;
+    right: 50%;
+    transform: translateX(50%);
+    width: min(77vw, 350px);
+  }
+  #pips {
+    margin-top: 0;
+  }
+  #routeName {
+    font-size: 21px;
+  }
+  .planetChoice {
+    margin-top: 0;
+  }
+  #edition {
+    bottom: auto;
+    top: 3.5%;
+    left: var(--pad);
+  }
+  #edition b,
+  #edition span {
+    display: none;
+  }
+  [data-intro] header,
+  .utility {
+    gap: 6px;
+  }
+  [data-intro] header {
+    top: 2%;
+  }
+  [data-intro] .utility .glass {
+    height: 36px;
+    width: 36px;
+    min-height: 36px;
+  }
+  [data-intro] #shade {
+    background: linear-gradient(0deg, #020a18ab, transparent 55%, #01061344);
+  }
+}
+@media (max-height: 570px) and (min-aspect-ratio: 1/1) {
+  .titleBlock {
+    top: 46%;
+    width: 36vw;
+  }
+  .launchers {
+    margin-top: 6vh;
+    width: 90%;
+    gap: 0;
+  }
+  .launchers button {
+    min-height: 36px;
+    font-size: 14px;
+  }
+  #launch {
+    min-height: 42px;
+  }
+  #edition {
+    bottom: 4%;
+  }
+  .planetPicker {
+    right: 4%;
+    bottom: 3%;
+    width: 185px;
+  }
+  #pips {
+    margin-top: 0;
+  }
+  #routeName {
+    font-size: 19px;
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #pilotCues {
+    bottom: 13px;
+    gap: 12px;
+  }
+  #pilotCues .keyCues,
+  #pilotCues kbd,
+  #go kbd {
+    display: none;
+  }
+  #pilotCues button {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    padding: 0 14px;
+  }
+  #pilotCues button.active {
+    background: #165962cc;
+  }
+  #meter {
+    bottom: 65px;
+    width: 138px;
+  }
+  #speedometer,
+  #points {
+    bottom: 17px;
+  }
+  #gates {
+    top: 78px;
+    width: 47vw;
+  }
+  #hitCue {
+    top: 128px;
+    font-size: 12px;
+  }
+  #launchGuide {
+    gap: 9px;
+    bottom: 3%;
+  }
+  #guideText {
+    font-size: 13px;
+  }
+  #go {
+    min-height: 42px;
+  }
+  #trackHud .eyebrow {
+    font-size: 9px;
+  }
+  #stageWorld {
+    font-size: 21px;
+  }
+  #trackHud {
+    top: 20px;
+  }
+  .trek {
+    gap: 0;
+  }
+}
+@media (max-width: 475px) {
+  #hold {
+    right: calc(var(--pad) + 50px);
+  }
+  #menu svg {
+    width: 27px;
+  }
+  #menu div {
+    display: none;
+  }
+  .utility .glass {
+    min-height: 38px;
+  }
+  .utility button {
+    padding-inline: 8px;
+  }
+  #gates {
+    width: 74vw;
+  }
+  #launchGuide {
+    bottom: 3.5%;
+  }
+  #speedValue,
+  #scoreNumber {
+    font-size: 20px;
+  }
+  #chain,
+  #speedometer span {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+  }
+}
+@media (max-height: 520px) {
+  #gates {
+    top: 4vh;
+    width: 29vw;
+  }
+  #hitCue {
+    top: 22vh;
+  }
+  #launchGuide {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    bottom: 4%;
+    width: 86%;
+  }
+  #pilotCues button {
+    min-height: 32px;
+  }
+  #meter {
+    bottom: 51px;
+  }
+}
+#cancelRun {
+  display: none;
+  position: absolute;
+  top: max(env(safe-area-inset-top), clamp(16px, 3.8vh, 34px));
+  right: calc(var(--pad) + 110px);
+  border-radius: 50%;
+  width: 43px;
+  height: 43px;
+}
+[data-race="ready"] #cancelRun {
+  display: flex;
+}
+#recital,
+[data-finale] :is(header, #flight, .readout) {
+  display: none;
+}
+[data-finale] #recital {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 5vh 10vw 8vh;
+  text-shadow: 0 2px 12px #000;
+}
+#reelTitle {
+  display: block;
+  letter-spacing: -0.035em;
+  font-size: clamp(26px, min(5vw, 7vh), 82px);
+  font-weight: 420;
+  line-height: 1.15;
+}
+#recital button {
+  margin-left: 8px;
+}
+#reelSmall {
+  display: block;
+  margin-bottom: 7px;
+}
+#recordsExtra p {
+  margin: 5px 0 0;
+  font-size: 12px;
+}
+#recordsExtra .bests button {
+  gap: 2px;
+}
+#recordsExtra .bests b {
+  letter-spacing: -0.02em;
+  font-size: 11px;
+}
+#recordsExtra h3 {
+  margin-top: 12px;
+}
+#recordsExtra .call {
+  padding-inline: 12px;
+}
+#sound svg,
+#hold svg,
+#cancelRun svg {
+  flex: none;
+}
+@media (max-width: 475px) {
+  #cancelRun {
+    right: calc(var(--pad) + 50px);
+  }
+  .trek {
+    bottom: 99px;
+  }
+  .trek button {
+    font-size: 12px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  #joy {
+    width: 90px;
+    height: 90px;
+    bottom: 12px;
+  }
+  .trek i {
+    display: none;
+  }
+  main[data-state="surface"] .readout {
+    bottom: 158px;
+  }
+  #recordsExtra .bests button {
+    white-space: normal;
+    display: grid;
+    align-content: center;
+    line-height: 1.25;
+    padding-block: 5px;
+  }
+  #recordsExtra .bests b {
+    min-height: 14px;
+  }
+  [data-finale] #recital {
+    display: grid;
+    align-content: end;
+    gap: 12px;
+  }
+  #endRecital {
+    position: absolute;
+    top: 18px;
+    right: 20px;
+  }
+}
+@media (max-height: 720px) and (min-width: 640px) {
+  #launchGuide {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 82%;
+    bottom: 3.5%;
+    gap: 24px;
+  }
+  #guideText {
+    max-width: 380px;
+    font-size: 14px;
+    text-align: left;
+  }
+}
+@media (max-height: 480px) {
+  #guideText {
+    font-size: 12px;
+  }
+  #speedometer,
+  #points {
+    bottom: 10px;
+  }
+  #pilotCues {
+    bottom: 6px;
+  }
+  #meter {
+    bottom: 42px;
+  }
+}
+@media (max-width: 470px) {
+  #guideText {
+    max-width: 340px;
+  }
+  #launchGuide {
+    bottom: 2.5%;
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .planetPicker {
+    top: 51.5%;
+  }
+  .launchers {
+    top: 56vh;
+  }
+}
+@media (max-width: 700px) and (max-height: 520px) {
+  #edition {
+    bottom: 1.8%;
+  }
+  #stageWorld {
+    font-size: 16px;
+  }
+  #trackHud {
+    top: 12px;
+  }
+  #gates {
+    top: 16px;
+    width: 30vw;
+  }
+  #hold,
+  #cancelRun {
+    top: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-race="ready"] #launchGuide,
+  dialog[open] {
+    animation: arrive 0.24s both;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: 0 7px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+@media (min-aspect-ratio: 7/10) and (max-aspect-ratio: 1/1) {
+  .titleBlock {
+    top: 9%;
+    width: 45vh;
+  }
+}

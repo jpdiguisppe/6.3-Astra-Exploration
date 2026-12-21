@@ -5,7 +5,8 @@ const select = $("select"),
 const initialYaw = 4.04;
 // Carry a held vertical input across the atmosphere in orbital coordinates.
 // A fresh press always uses the current flight mode's own notion of up.
-let heldVerticalAxis = null;
+let heldVerticalAxis = null,
+  orbitalRoll = 0;
 let mode = "system",
   yaw = initialYaw,
   pitch = 0.56,
@@ -29,8 +30,14 @@ function setAxes() {
   cam.right = [cos(yaw), 0, -sin(yaw)];
   cam.up = [-sin(yaw) * sin(pitch), cos(pitch), -cos(yaw) * sin(pitch)];
   cam.fwd = [-sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch)];
+  if (orbitalRoll) {
+    const { right, up } = cam;
+    cam.right = plus(gain(right, cos(orbitalRoll)), gain(up, sin(orbitalRoll)));
+    cam.up = sub(gain(up, cos(orbitalRoll)), gain(right, sin(orbitalRoll)));
+  }
 }
 function snap() {
+  orbitalRoll = 0;
   trackBody(null);
   const h = homeView();
   yaw = h.yaw;
@@ -51,6 +58,7 @@ function target() {
 }
 function visit(which, instant = false) {
   if (ground || passage) return;
+  orbitalRoll = 0;
   trackBody(null);
   if (Number(which) >= 0) selectedWorld = Number(which);
   dismissMenus();
@@ -116,6 +124,10 @@ function focusClearance() {
   return max(0.01, closest);
 }
 function pilot(t, dt) {
+  if (orbitalRoll) {
+    orbitalRoll *= Math.exp(-dt * 2.5);
+    if (abs(orbitalRoll) < 0.001 || reduced.matches) orbitalRoll = 0;
+  }
   if (transition) {
     const a = transition,
       b = a.end,
@@ -272,7 +284,7 @@ function pinchLength() {
   return max(1, hypot(a[0] - b[0], a[1] - b[1]));
 }
 canvas.addEventListener("pointerdown", (ev) => {
-  if (ev.button !== 0) return;
+  if (ev.button !== 0 || document.pointerLockElement) return;
   if (passage || sheet.open) return;
   const [x, y] = coords(ev);
   ev.preventDefault();
@@ -297,6 +309,16 @@ canvas.addEventListener("pointerdown", (ev) => {
   wake();
 });
 canvas.addEventListener("pointermove", (ev) => {
+  if (document.pointerLockElement === canvas && !sheet.open && !passage) {
+    if (ground) turnGround(ev.movementX, ev.movementY);
+    else {
+      free();
+      yaw -= ev.movementX * 0.0023;
+      pitch = clamp(pitch + ev.movementY * 0.0023, -1.55, 1.55);
+      wake();
+    }
+    return;
+  }
   const [x, y] = coords(ev);
   if (pointerMap.has(ev.pointerId)) pointerMap.set(ev.pointerId, [x, y]);
   if (passage) return;
@@ -355,7 +377,7 @@ function release(ev) {
       save();
       status.textContent = names[p.i] + " shifted to beat " + p.hit + " of " + p.period;
     } else if (!moved && hit) {
-      if (hit.i >= 0) audition(hit);
+      if (hit.i >= 0 && (sfxOn || playing)) audition(hit);
       if (mode !== String(hit.i)) visit(hit.i);
     }
   }
@@ -390,6 +412,7 @@ function releaseKeys() {
 window.addEventListener("blur", releaseKeys);
 window.addEventListener("keydown", (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (typeof flightKeysDown === "function" && flightKeysDown(ev)) return;
   if (sheet.open) {
     const activeSheet =
       (ev.code === "KeyP" && !$("#atlas").hidden) ||

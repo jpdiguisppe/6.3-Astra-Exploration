@@ -8,16 +8,18 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main id="astra" data-state="orbit">
+    <main id="astra" data-state="orbit" data-intro>
       <canvas
         id="scene"
         tabindex="0"
-        aria-label="Astra Exploration. Choose a planet, drag to aim and hold W to fly down to the surface. Press question mark for controls."
+        aria-label="Astra Exploration. Select a flight or explore freely. Press question mark for controls."
       ></canvas>
+      <canvas id="pathFX" aria-hidden="true"></canvas>
+      <canvas id="ship" aria-hidden="true"></canvas>
       <div id="shade"></div>
       <div id="veil"></div>
       <header>
-        <div class="wordmark" aria-label="6.3 Astra Exploration">
+        <button id="menu" class="wordmark" aria-label="Main menu" title="Main menu (Esc)">
           <svg aria-hidden="true" viewBox="0 0 52 50">
             <path fill="currentColor" d="M26 2 50 46 27 34 2 46Zm0 10L12 36l15-7 13 7Z" fill-rule="evenodd" />
             <ellipse
@@ -36,8 +38,11 @@
             <h1>ASTRA<sup>6.3</sup></h1>
             <span>EXPLORATION</span>
           </div>
-        </div>
+        </button>
         <div class="utility">
+          <button class="glass" id="sound" aria-label="Mute sound" title="Mute sound">
+            <i data-icon="sound"></i>
+          </button>
           <div class="audio glass">
             <button data-act="play" aria-label="Play music" title="Play or pause music (M)">
               <i data-icon="play"></i><i data-icon="pause" hidden></i><span data-verb>Play</span>
@@ -64,7 +69,7 @@
               <input id="tempo" type="range" min="50" max="160" value="95" />
             </div>
           </div>
-          <button class="glass" id="journal" aria-label="Discovery log" title="Discovery log (J)">
+          <button class="glass" id="journal" aria-label="Flight log" title="Flight log (J)">
             <i data-icon="book"></i><span id="tally">0 / 24</span>
           </button>
           <button class="glass" id="help" aria-label="Controls" title="Controls (?)">
@@ -75,6 +80,73 @@
           </button>
         </div>
       </header>
+      <div id="opening">
+        <div class="titleBlock">
+          <div class="brand" role="img" aria-label="Astra Exploration">
+            <svg viewBox="0 0 566 87" fill="currentColor" aria-hidden="true">
+              <path d="M0 84 52 2h5l52 82H90L54.5 26 19 84Z M45 73l9.5-16L64 73Z" />
+              <path
+                d="M220 4 211 18H155a9 9 0 0 0 0 18h40a24 24 0 0 1 0 48h-69l9-14h60a10 10 0 1 0 0-20h-40a23 23 0 1 1 0-46Z"
+              />
+              <path d="M236 4h95l-9 14h-30.5v66h-16V18H245Z" />
+              <path d="M349 4h62a26 26 0 0 1 6.7 51.12L446 84h-22l-27-28h-28V42h42a12 12 0 1 0 0-24h-53Z" />
+              <path
+                d="M350 42h16v42h-16Z M457 84l52-82h5l52 82h-19l-35.5-58L476 84Z M502 73l9.5-16 9.5 16Z"
+              />
+            </svg>
+            <div class="subtitle">Exploration</div>
+          </div>
+          <div class="launchers">
+            <button id="launch" class="call">
+              <i data-icon="wings"></i><span>Begin flight</span><i data-icon="next"></i>
+            </button>
+            <button id="roam"><i data-icon="orbit"></i>Free exploration</button>
+            <button id="logTitle"><i data-icon="book"></i>Flight log</button>
+          </div>
+        </div>
+        <div class="planetPicker">
+          <div class="eyebrow" id="trackIndex"></div>
+          <div class="planetChoice">
+            <button class="step" id="prev" aria-label="Previous course"><i data-icon="prev"></i></button>
+            <div id="routeName"></div>
+            <button class="step" id="next" aria-label="Next course"><i data-icon="next"></i></button>
+          </div>
+          <div id="pips" aria-label="Choose course"></div>
+        </div>
+        <div id="edition">
+          <i data-icon="emblem"></i>6.3 <b></b> <span id="editionText">Flight series</span>
+        </div>
+      </div>
+      <div id="recital">
+        <div><span class="eyebrow" id="reelSmall"></span><strong id="reelTitle"></strong></div>
+        <button class="glass" id="endRecital">Skip</button>
+      </div>
+      <section id="raceUI" aria-label="Flight course">
+        <div id="trackHud"><span id="stageName" class="eyebrow"></span><strong id="stageWorld"></strong></div>
+        <button class="glass" id="cancelRun" title="Main menu (Esc)" aria-label="Main menu">
+          <i data-icon="prev"></i>
+        </button>
+        <button class="glass" id="hold" aria-label="Pause flight" title="Pause flight (Esc)">
+          <i data-icon="pause"></i>
+        </button>
+        <div id="points"><strong id="scoreNumber">0</strong><span id="chain"></span></div>
+        <div id="gates">
+          <div id="strips"></div>
+          <b id="gateCount"></b>
+        </div>
+        <div id="speedometer"><strong id="speedValue"></strong><span>m/s</span></div>
+        <div id="meter"><div id="fuel"></div></div>
+        <div id="pilotCues">
+          <span class="keyCues"><kbd>WASD</kbd> Steer</span>
+          <button id="focusHold"><kbd>Space</kbd> Focus</button
+          ><button id="boostHold"><kbd>Shift</kbd> Boost</button>
+        </div>
+        <div id="hitCue" hidden></div>
+        <div id="launchGuide">
+          <span id="guideText"></span>
+          <button class="call" id="go"><i data-icon="wings"></i>Launch <kbd>Enter</kbd></button>
+        </div>
+      </section>
       <div class="hover glass" hidden></div>
       <div class="marker" hidden><i data-icon="diamond"></i><span></span></div>
       <div id="notice" role="status" hidden></div>
@@ -127,15 +199,21 @@
         </div>
         <div class="walkHint">
           <kbd>WASD</kbd> <b id="stride">Walk</b> <kbd>Shift</kbd> <b id="pace">Run</b>
+          <span id="glideHint" hidden><kbd>E</kbd> Climb <kbd>Q</kbd> Descend</span>
           <span id="jumpHint"><kbd>Space</kbd> Jump</span> <span>Drag to look</span>
         </div>
         <div class="trek glass">
+          <button id="scanButton" title="Scan for landmarks (X)">
+            <i data-icon="scan"></i>Scan<kbd>X</kbd>
+          </button>
           <button id="mapButton" title="Planet map (P)"><i data-icon="map"></i>Map<kbd>P</kbd></button>
           <button id="glide" aria-pressed="false" title="Glide or touch down (G)">
             <i data-icon="glide"></i><span>Glide</span><kbd>G</kbd>
           </button>
         </div>
-        <button id="lift" class="primary" title="Take off (L)"><i data-icon="launch"></i>Take off</button>
+        <button id="lift" class="primary" title="Take off (L)">
+          <i data-icon="launch"></i><span>Take off</span>
+        </button>
         <div id="joy" aria-label="Drag to fly or walk"><div></div></div>
         <button id="leap" class="glass" aria-label="Jump"><i data-icon="jump"></i></button>
       </div>
@@ -145,7 +223,30 @@
           <h2 id="sheetTitle">Controls</h2>
           <button id="close" aria-label="Close"><i data-icon="close"></i></button>
         </div>
+        <div id="raceSheet" hidden>
+          <div id="summary"></div>
+          <button id="continue" class="call"></button>
+          <button id="retry"><i data-icon="reset"></i>Retry flight</button>
+          <button id="landHere"><i data-icon="land"></i>Explore this planet</button>
+          <button id="backHome"><i data-icon="home"></i>Main menu</button>
+        </div>
         <div id="guide">
+          <h3>Flight series</h3>
+          <p>
+            Choose a world and begin a flight. Forward thrust is automatic. Fly through 14 of 24 gates to earn
+            a medal, 20 for silver, or all 24 for gold. Hit the inner diamonds to double your points. Chain
+            hits for a multiplier.
+          </p>
+          <p>
+            Steer with WASD or the arrow keys, or drag anywhere. Hold Space for slow motion and Shift for
+            extra speed and points. Gates refill your focus. Use Escape to pause or return to the menu from
+            free exploration. Press R to restart a flight.
+          </p>
+          <p id="lookGuide">
+            In free exploration, press F for mouse look and Escape to release it. Press X on a planet to scan
+            and face the closest undiscovered landmark. While gliding, use Q and E to descend or climb. Keep
+            holding E or tap Ascend to fly back into space.
+          </p>
           <h3>In space</h3>
           <p>
             Choose a planet, drag to line up your approach and hold <b>W</b> to fly all the way down. Drag to
@@ -171,10 +272,12 @@
           <h3>On a planet</h3>
           <p>
             Walk or glide around the whole globe. Select a point on the map to face it, then follow the
-            diamond. Touch down within 10 m of a landmark to add its note. Open the discovery log to hear your
+            diamond. Touch down within 10 m of a landmark to add its note. Open the flight log to hear your
             melody. On touchscreens, move with the left stick and drag the view to turn.
           </p>
           <dl>
+            <dt>Scan for landmarks</dt>
+            <dd>X</dd>
             <dt>Walk or steer</dt>
             <dd>W A S D</dd>
             <dt>Look</dt>
@@ -189,11 +292,12 @@
             <dd>Shift / Space</dd>
             <dt>Quick land / take off</dt>
             <dd>L</dd>
-            <dt>Music / discovery log</dt>
+            <dt>Music / flight log</dt>
             <dd>M / J</dd>
           </dl>
         </div>
         <div id="records" hidden>
+          <div id="recordsExtra"></div>
           <p id="logIntro"></p>
           <div class="musicSheet">
             <svg
@@ -245,6 +349,12 @@
     <script src="src/journey.js"></script>
     <script src="src/interface.js"></script>
     <script src="src/atlas.js"></script>
+    <script src="src/routes.js"></script>
+    <script src="src/soundscape.js"></script>
+    <script src="src/starship.js"></script>
+    <script src="src/airshow.js"></script>
+    <script src="src/flight.js"></script>
+    <script src="src/finale.js"></script>
     <script src="src/display.js"></script>
   </body>
 </html>

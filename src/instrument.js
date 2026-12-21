@@ -83,6 +83,7 @@ function makeInstrument() {
 
   return {
     now,
+    context: () => ctx,
     start() {
       active = open();
       return active;

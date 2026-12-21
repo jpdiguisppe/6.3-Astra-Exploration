@@ -103,6 +103,7 @@ function enterGround(i) {
     goal: null,
     gliding: false,
     glideBlend: 0,
+    ceiling: glideHeight,
     lift: 0,
     yaw: 0,
     pitch: -0.013,
@@ -242,7 +243,8 @@ function collect(i, j) {
   // Advance the compass without rotating the player or replacing a custom pin.
   if (ground.goal === ground.scenery.sites[j]) ground.goal = nextLandmark(ground);
   updateRecords();
-  if (playing) inst.tone(landmarkPitches[i][j], inst.now(), 1.06);
+  if ((playing || (typeof sfxOn !== "undefined" && sfxOn)) && inst.start())
+    inst.tone(landmarkPitches[i][j], inst.now(), 1.06);
   if (discovered.size === totalSites) {
     openSheet(true);
     return;
@@ -252,19 +254,23 @@ function collect(i, j) {
     foundHere(i) === ground.scenery.sites.length
       ? labels[i] + " complete"
       : discovered.size === 1
-        ? "Hear your first note in the discovery log"
+        ? "Hear your first note in the flight log"
         : discovered.size + " / " + totalSites + " notes";
   notify(name + " · " + progress);
 }
 function refreshGlideUI() {
   const flying = ground.gliding;
   $("#phase").textContent = flying ? "Gliding" : "On foot";
+  const lift = $("#lift");
+  $("#lift span").textContent = flying ? "Ascend" : "Take off";
+  lift.title = flying ? "Climb into space (hold E)" : "Take off (L)";
   $("#glide span").textContent = flying ? "Touch down" : "Glide";
   $("#glide").setAttribute("aria-pressed", String(flying));
   $("#leap").hidden = flying;
   $("#stride").textContent = flying ? "Steer" : "Walk";
   $("#pace").textContent = flying ? "Boost" : "Run";
   $("#jumpHint").hidden = flying;
+  $("#glideHint").hidden = !flying;
 }
 function toggleGlide() {
   if (!ground || passage || sheet.open) return;
@@ -294,10 +300,15 @@ function walkSurface(dt) {
   if (g.gliding || g.lift > 0) {
     // Keep camera tilt steady as the clearance varies over uneven ground.
     if (g.gliding) {
+      g.ceiling = clamp((g.ceiling ?? glideHeight) + key("KeyE", "KeyQ") * dt * 27, 14, 88);
       const above = max(0, g.lift + startHeight - g.terrain.height(g.n));
       const blend = 1 - Math.exp(-dt * 4);
-      g.lift = above + (glideHeight - above) * blend;
+      g.lift = above + (g.ceiling - above) * blend;
       g.glideBlend += (1 - g.glideBlend) * blend;
+      if (g.ceiling >= 86 && g.lift > 68 && keys.has("KeyE")) {
+        startClimb(g);
+        return;
+      }
     } else {
       const remaining = max(0, g.lift - dt * max(4, g.lift * 4.8));
       g.glideBlend *= remaining / g.lift;
@@ -364,7 +375,7 @@ function surfaceView(g, flightAxes = null, terrainWeight = 1) {
     localToWorld,
     skyAxes,
     // Sine of the depression angle from the local horizontal to the limb.
-    horizonDrop: sqrt(1 - (g.R / (g.R + glideHeight * g.glideBlend + g.altitude)) ** 2),
+    horizonDrop: sqrt(1 - (g.R / (g.R + g.lift + g.altitude)) ** 2),
     fog: g.sky.fog,
     time: sceneTime,
     skyTexture: renderer.textures?.[-2],
@@ -420,7 +431,10 @@ function renderSurface(t) {
   }
   const view = surfaceView(g);
   drawGround(g, view);
-  if (!passage) landmarkHUD(view, g);
+  if (!passage) {
+    landmarkHUD(view, g);
+    scanOverlay(g, view);
+  }
 }
 function drawGround(g, view) {
   if (gl) {
@@ -436,7 +450,7 @@ function drawGround(g, view) {
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    g.terrain.draw(gl, view);
+    g.terrain.draw(gl, view, g.scenery);
     g.scenery.draw(gl, view);
   } else drawSurface2D(view, g, canvas);
 }

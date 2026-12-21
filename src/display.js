@@ -38,6 +38,17 @@ function ticker(ms) {
   }
   updateBodies();
   for (const p of objects) p.energy = Math.exp(-5 * max(0, t - p.pulse));
+  if (finale) {
+    renderRecital(t);
+    return;
+  }
+  if (isTitle || run) {
+    if (isTitle) titleFrame(t, dt);
+    else tickFlight(t, dt);
+    if (isTitle ? !reduced.matches : run && (run.phase === "ready" || run.phase === "flying")) wake();
+    return;
+  }
+  clearAir();
   if (passage) advancePassage(t);
   if (!ground) pilot(t, dt);
   if (ground) {
@@ -46,6 +57,7 @@ function ticker(ms) {
       else walkSurface(dt);
       if (ground) renderSurface(t);
       else renderer.render(t);
+      freeShip(dt);
     } catch (e) {
       console.error(e);
       if (ground) leaveGround();
@@ -58,13 +70,23 @@ function ticker(ms) {
     return;
   }
   renderer.render(t);
+  freeShip(dt);
   hint();
   updateInstruments();
   const moving =
     mode === "fly"
       ? keys.size || len(vel) > 0.004 || abs(flyStep) > 0.0002
       : abs(distance - goal) > 0.0001 || (cameraChanged && abs(offset) > 0.001);
-  if (playing || drag || transition || passage || moving || t < stopEffects) wake();
+  if (
+    (mode === "fly" && !reduced.matches) ||
+    playing ||
+    drag ||
+    transition ||
+    passage ||
+    moving ||
+    t < stopEffects
+  )
+    wake();
 }
 function resize() {
   const width = canvas.clientWidth,
@@ -93,7 +115,7 @@ function repaint() {
   const queue = [4, 5, -1, 3, 2, 1, 0];
   const expand = () => {
     if (generation !== id || !queue.length || stalled) return;
-    const priority = queue.indexOf(target().i),
+    const priority = queue.indexOf(isTitle ? movements[courseIndex].world : target().i),
       index = queue.splice(priority < 0 ? 0 : priority, 1)[0];
     renderer.load(index, planetMap(index, gl ? 1024 : 512));
     wake();
@@ -103,6 +125,7 @@ function repaint() {
 }
 canvas.addEventListener("webglcontextlost", (ev) => {
   ev.preventDefault();
+  if (run) pauseRun();
   stalled = true;
   finishJourney(false);
   if (playing) stop();
@@ -111,6 +134,7 @@ canvas.addEventListener("webglcontextrestored", () => {
   if (ground?.flight) endApproach(ground);
   ground = null;
   passage = null;
+  if (run) showTitle();
   restoreOrbitUI();
   snap();
   renderer = createGPU(gl);
@@ -120,6 +144,9 @@ canvas.addEventListener("webglcontextrestored", () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    silenceDrive();
+    if (finale) endFinale();
+    pauseRun();
     releaseKeys();
     finishJourney(false);
     if (playing) stop();

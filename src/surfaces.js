@@ -28,14 +28,7 @@ function planetMap(i, width = 1024) {
     cream = mix(fire, light, 0.77);
   const cols = [
     [gain(orange, 0.65), orange, mix(orange, gold, 0.76), fire, cream, light],
-    [
-      gain(palette[5], 0.19),
-      gain(palette[5], 0.43),
-      gain(palette[0], 0.79),
-      mix(palette[0], fire, 0.3),
-      mix(palette[0], light, 0.42),
-      light,
-    ],
+    [[7, 24, 56], [21, 76, 111], [37, 167, 172], [93, 173, 94], [196, 214, 133], light],
     [
       gain(violet, 0.19),
       gain(blue, 0.43),
@@ -44,14 +37,7 @@ function planetMap(i, width = 1024) {
       mix(palette[5], light, 0.63),
       light,
     ],
-    [
-      gain(mix(palette[2], ink, 0.5), 0.34),
-      gain(palette[2], 0.44),
-      mix(palette[2], orange, 0.43),
-      mix(palette[2], fire, 0.41),
-      mix(orange, gold, 0.21),
-      fire,
-    ],
+    [[22, 15, 27], [69, 39, 47], [153, 67, 44], [232, 108, 58], [255, 161, 41], fire],
     [
       gain(violet, 0.22),
       gain(palette[3], 0.39),
@@ -60,14 +46,7 @@ function planetMap(i, width = 1024) {
       mix(palette[3], light, 0.52),
       light,
     ],
-    [
-      gain(palette[2], 0.41),
-      mix(palette[2], orange, 0.25),
-      mix(palette[4], palette[2], 0.37),
-      mix(palette[4], cream, 0.48),
-      mix(palette[4], cream, 0.78),
-      cream,
-    ],
+    [[54, 24, 46], [148, 51, 29], [208, 99, 49], [237, 160, 88], [255, 212, 148], cream],
     [
       gain(violet, 0.29),
       gain(blue, 0.41),
@@ -141,9 +120,9 @@ function planetMap(i, width = 1024) {
           border = clamp(1 - abs(0.29 - q) * 13);
         }
         const eddy = g(4 * x + 1, 4 * y, 11 * z + 3) - 0.5;
-        const shear = z + (i === 4 ? 0.058 : 0.033) * eddy;
+        const shear = z + (i === 4 ? 0.088 : 0.042) * eddy;
         const dust = g(x * 21 + eddy, y * 21, 65 * shear) - 0.5;
-        const line = shear + 0.013 * dust + 0.004 * (g(50 * x, 50 * y, 104 * shear) - 0.5);
+        const line = shear + 0.019 * dust + 0.004 * (g(50 * x, 50 * y, 104 * shear) - 0.5);
         const belts = noise(32 + i, 11.4 * line + 11) - 0.5;
         const bands = noise(24 + i, 37 * line) - 0.5;
         const ribbon = noise(53 + i, 95 * line) - 0.5;
@@ -152,12 +131,12 @@ function planetMap(i, width = 1024) {
         tone =
           (i === 4 ? 0.65 : 0.47) -
           pole * pole * 0.126 +
-          (i === 4 ? 1 : 0.67) * (0.39 * belts + 0.23 * bands + 0.103 * ribbon) +
-          0.124 * streak +
+          (i === 4 ? 1 : 0.67) * (0.39 * belts + 0.25 * bands + 0.118 * ribbon) +
+          0.144 * streak +
           0.11 * dust +
           0.073 * grain +
           0.044 * eddy;
-        tone += 0.087 * border - center * (i === 4 ? 0.27 : 0.29);
+        tone += 0.122 * border - center * (i === 4 ? 0.27 : 0.29);
         if (i === 5) tone += clamp(2.3 * streak + 1.54 * eddy - 0.69) * 0.36;
       } else if (i === -1) {
         const a0 = g(6 * x + 1, 6 * y, 6 * z) - 0.5;
@@ -189,11 +168,13 @@ function planetMap(i, width = 1024) {
         const terrain = 0.76 * f + 0.43 * o + 0.34 * m + 0.21 * n + 0.11 * r + 0.071 * grit + 0.034 * grain;
         const rock = 0.12 * r + 0.097 * grit + 0.078 * grain;
         if (i === 0) {
-          const sea = clamp(0.45 + terrain * 9);
-          tone = 0.295 + 0.19 * sea + 0.24 * clamp(1 - abs(terrain - 0.011) * 26) + 0.52 * terrain + rock;
+          const inland = clamp((terrain - 0.018) * 44);
+          const reefs = clamp(1 - abs(terrain - 0.012) * 19);
+          tone = 0.18 + 0.346 * inland + 0.136 * reefs + 0.63 * terrain + rock * (0.16 + 0.84 * inland);
+          tone += clamp((pole - 0.816 + 0.15 * m) * 5) * 0.6;
           const veil = g(5 * x, 5 * y, 13 * z + 2 * f) - 0.5;
           const fog = g(18 * x, 18 * y, 36 * z + 2.2 * veil) - 0.5;
-          cloud = clamp(2.58 * veil + 1.02 * fog + 0.5 * r + 0.41 * grain - 0.442) * 0.72;
+          cloud = clamp(2.35 * veil + 1.34 * fog + 0.59 * r + 0.48 * grain - 0.323) * 0.91;
         } else if (i === 1) {
           const frost = pole * pole * 0.49 + terrain + 0.083 * n;
           const seam = abs(n + 0.36 * m + 0.14 * r + 0.018 * grit);

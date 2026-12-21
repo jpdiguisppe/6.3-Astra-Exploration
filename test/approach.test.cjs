@@ -214,3 +214,38 @@ test("takeoff leaves from the current surface position at the current spin", () 
   const radial = relative.map((x) => x / Math.hypot(...relative));
   vectorNear(s.planetFrame(g.i, s.planetTime(g.i)).toLocal(radial), g.n);
 });
+
+for (const [i, label] of game.labels.entries()) {
+  test(label + " climbs directly from gliding into free flight with the same heading", () => {
+    const s = start();
+    s.orbit(i, 1.3, -0.8);
+    s.press("KeyW");
+    until(s, () => s.state === "surface");
+    s.release("KeyW");
+    s.press("KeyG");
+    s.press("KeyD");
+    for (let k = 0; k < 40; k++) s.step();
+    s.release("KeyD");
+    s.press("KeyE");
+    until(s, () => s.state === "approach");
+    const f = s.g.flight,
+      radial = s.g.n;
+    assert.ok(s.g.altitude > 65);
+    const forward = f.frame.toSpace(f.fwd),
+      right = f.frame.toSpace(f.right);
+    until(s, () => s.state === "orbit");
+    assert.equal(s.mode, "fly");
+    vectorNear(s.cam.fwd, forward);
+    vectorNear(s.cam.right, right);
+    const from = s.cam.eye;
+    for (let j = 0; j < 10; j++) s.step();
+    assert.equal(s.g, null);
+    assert.ok(
+      s.dot(
+        f.frame.toSpace(radial),
+        s.cam.eye.map((x, j) => x - from[j]),
+      ) > 0.05,
+    );
+    vectorNear(s.cam.fwd, forward);
+  });
+}

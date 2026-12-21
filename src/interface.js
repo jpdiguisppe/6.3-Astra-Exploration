@@ -1,4 +1,14 @@
 const icons = {
+  sound: "M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14",
+  silent: "M3 9h4l5-4v14l-5-4H3z M16 9l6 6m0-6-6 6",
+  next: "M9 5l7 7-7 7",
+  prev: "M15 5l-7 7 7 7",
+  reset: "M3 11a9 9 0 1 1 2 7M3 5v6h6",
+  wings: "M2 19 12 3l10 16-10-4zM12 3v12m-3 3-1 3m7-3 1 3",
+  orbit: "M18 8a7 7 0 1 0 1 5m-13-1C-6 25 15 14 21 7q4-5-5-2M13 9a1 1 0 1 1 2 0 1 1 0 1 1-2 0",
+  scan: "M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l7-7",
+  home: "M3 10 12 3l9 7v11h-6v-8H9v8H3z",
+  emblem: "M2 18 12 3l10 15-10-4zM4 21l8-3 8 3",
   map: "M3 5L9 3 15 5 21 3V19L15 21 9 19 3 21ZM9 3V19M15 5V21",
   glide: "M2 8L12 4 22 8 15 11 12 19 9 11Z M12 4V19",
   play: "M6 4L20 12 6 20Z",
@@ -57,7 +67,7 @@ for (const p of bodies) {
   btn.title = "Visit " + labels[i] + " (" + (i + 1) + ") · " + names[i] + " every " + p.period + " beats";
   btn.setAttribute("aria-label", "Visit " + labels[i]);
   btn.addEventListener("click", () => {
-    audition(p);
+    if (sfxOn || playing) audition(p);
     visit(i);
     canvas.focus({ preventScroll: true });
   });
@@ -115,6 +125,10 @@ function dismissMenus() {
   $("#mix").setAttribute("aria-expanded", "false");
 }
 function prepareSheet() {
+  if (document.pointerLockElement) document.exitPointerLock();
+  $("#raceSheet").hidden = true;
+  sheet.classList.remove("briefing");
+  $("#close").hidden = false;
   dismissMenus();
   releaseKeys();
   drag = null;
@@ -130,10 +144,11 @@ function openSheet(log) {
     ? "Controls"
     : discovered.size === totalSites
       ? "Journey complete"
-      : "Discovery log";
+      : "Flight log";
   if (log) {
     sheet.classList.add("listening");
     drawJourney();
+    renderRecords();
     const list = $("#entries");
     list.replaceChildren();
     labels.forEach((name, i) => {
@@ -177,7 +192,7 @@ sheet.addEventListener("close", () => {
 });
 $("#homeSmall").addEventListener("click", () => visit("system"));
 $("#leap").addEventListener("click", jump);
-$("#lift").addEventListener("click", changeAltitude);
+$("#lift").addEventListener("click", () => (ground?.gliding ? startClimb(ground, true) : changeAltitude()));
 land.addEventListener("click", changeAltitude);
 const expand = $("#expand");
 if (!document.fullscreenEnabled) expand.hidden = true;

@@ -182,37 +182,9 @@ function createScenery(i, height, sun, R) {
       true,
     );
   }
-  // Short, direction-independent contact shadows also work at the poles.
-  function shadow(x, z, r, h) {
-    const n = r > 2 ? 10 : 7,
-      count = r > 2 ? 3 : 1;
-    const pt = (t, j) => {
-      const a = (j * TAU) / n,
-        u = 1.55 * r * t * cos(a),
-        v = 1.55 * r * t * sin(a);
-      return world(at(x + u, z + v, 0.027 + 0.005 * r));
-    };
-    const v = (p, t) => vertex(p, dark, norm(p), -1 - 0.57 * (1 - t * t));
-    let prev = Array(n).fill(pt(0, 0));
-    for (let s = 1; s <= count; s++) {
-      const f = s / count,
-        b = (s - 1) / count,
-        ring = prev.map((_, j) => pt(f, j));
-      for (let j = 0; j < n; j++) {
-        const m = (j + 1) % n;
-        v(prev[j], b);
-        v(ring[j], f);
-        v(ring[m], f);
-        if (s > 1) {
-          v(prev[j], b);
-          v(ring[m], f);
-          v(prev[m], b);
-        }
-      }
-      prev = ring;
-    }
-  }
+  const beacons = [];
   function jewel(p, h, r, c, lit = 0.72) {
+    if (r > 0.045) beacons.push(...world(p), ...c, r);
     solid(
       p,
       h,
@@ -258,7 +230,6 @@ function createScenery(i, height, sun, R) {
       rand() * TAU,
       0.31,
     );
-    if (r > 0.37) shadow(x, z, r, h);
     if (h > 0.42) block(x, z, r * 0.86);
   }
   function shard(x, z, h, r, a, tilt) {
@@ -280,7 +251,6 @@ function createScenery(i, height, sun, R) {
       a,
       0.08,
     );
-    if (r > 0.37) shadow(x, z, r, h);
     block(x, z, r);
   }
   function organ(x, z, h, r, large) {
@@ -305,7 +275,6 @@ function createScenery(i, height, sun, R) {
       0,
       0.035,
     );
-    if (large || r > 0.43) shadow(x, z, r, h);
     block(x, z, r);
   }
   function mushroom(x, z, h, a, big) {
@@ -351,7 +320,6 @@ function createScenery(i, height, sun, R) {
         tube([attach, tip], [0.025, 0.016], 3, pale, 0.2);
         jewel(tip, 0.25, 0.075, core);
       }
-      shadow(x, z, h * 0.29, h);
     }
     block(x, z, r * 1.7);
   }
@@ -414,7 +382,6 @@ function createScenery(i, height, sun, R) {
       0,
       0.21,
     );
-    shadow(X, Z, 4, 11);
     block(X, Z, 1.8);
     for (let j = 0; j < 12; j++) {
       const a = 2.4 * j,
@@ -473,7 +440,6 @@ function createScenery(i, height, sun, R) {
           k === 2 ? 0.76 : 0.18,
         );
       }
-      shadow(x, Z, 2, 11);
       block(x, Z, 2);
     }
     jewel(P(0, 5.4), 4.2, 0.98, core, 0.92);
@@ -545,7 +511,6 @@ function createScenery(i, height, sun, R) {
       jewel(tip, 0.34, 0.156, accent, 0.73);
     }
     block(X, Z, 2);
-    shadow(X, Z, 3.6, 12);
     for (let j = 0; j < 8; j++) coral(X + vary(-5, 5), Z + vary(-2, 2), vary(0.79, 3.2));
   }
   function feature(x, z, s) {
@@ -605,7 +570,6 @@ function createScenery(i, height, sun, R) {
       0.93,
     );
     jewel(helix(1, 0), 2.65, 0.63, core, 0.85);
-    shadow(x, z, 1.8, 5);
     block(x, z, 1.32);
   }
   jewel([0, beaconTop + 0.74, 0], 6.4, 1.47, core, 0.98);
@@ -631,7 +595,6 @@ function createScenery(i, height, sun, R) {
       elbow = point(a, 5.7, observatory * 0.5 + foot[1] * 0.5);
     tube([foot, elbow, point(a, 4.2, observatory - 5.3)], [1.23, 0.62, 0.37], 8, rock);
     block(x, z, 1.1);
-    shadow(x, z, 1.43, 5);
   }
   curve(
     (t) => point(t * TAU, 4.2, observatory - 5.3),
@@ -691,7 +654,6 @@ function createScenery(i, height, sun, R) {
         0.8,
       );
       block(x, z, 1.13);
-      shadow(x, z, 1.63, 6);
     }
     if (last) tube([last, top], [0.37, 0.37], 7, pale);
     last = top;
@@ -802,7 +764,6 @@ function createScenery(i, height, sun, R) {
         );
       }
     }
-    if (s > 1) shadow(x, z, 0.57 * s, s);
   }
   const count = Math.round(2400 + (R - 260) * 3.6),
     clusters = [];
@@ -849,6 +810,299 @@ function createScenery(i, height, sun, R) {
     }
   }
   frame(spawn);
+  // Branching profiles and overhangs make the larger silhouettes read from
+  // both the quick landing sites and a flyby. Reserve the central sightline.
+  function crest(x, z, h, angle, large) {
+    const foot = at(x, z);
+    const Q = (u, y, v = 0) =>
+      add(foot, h * (u * cos(angle) - v * sin(angle)), h * y, h * (v * cos(angle) + u * sin(angle)));
+    const ribs = large ? 10 : 6;
+    const baseSize = [0.05, 0.092, 0.117, 0.048, 0.159, 0.058][i];
+    const radius = baseSize * h;
+    if (i === 0) {
+      // Umbrella groves with layered crowns, fruit and hanging runners.
+      tube(
+        [Q(0, -0.28), Q(0, 0.18), Q(0.04, 0.52), Q(-0.045, 0.82), Q(0, 1.05)],
+        [radius * 1.52, radius, radius * 0.76, radius * 0.48, 0],
+        7,
+        dark,
+        0,
+        0.22,
+      );
+      for (let j = 0; j < ribs; j++) {
+        const a = 2.4 * j;
+        const branch = Q(0.27 * cos(a), 0.7 + (0.33 * j) / ribs, 0.27 * sin(a));
+        tube(
+          [Q(0, 0.45 + (0.38 * j) / ribs), Q(0.14 * cos(a), 0.54 + (0.36 * j) / ribs, 0.14 * sin(a)), branch],
+          [0.031 * h, 0.02 * h, 0.014 * h],
+          4,
+          rock,
+        );
+        const col = mix(bloom, core, vary(0.12, 0.87));
+        solid(
+          branch,
+          h,
+          [
+            [-0.066, 0],
+            [-0.013, 0.175],
+            [0.04, 0.167],
+            [0.116, 0],
+          ],
+          6,
+          (k) => (k === 1 ? rock : col),
+          0.14,
+          0,
+          0,
+          0.19,
+        );
+        const tip = add(branch, 0, -vary(0.13, 0.4) * h, 0);
+        tube([branch, tip], [0.046, 0.016], 3, rock);
+        jewel(tip, 0.51, 0.116, accent);
+      }
+    } else if (i === 1) {
+      for (let j = -2; j <= 2; j++) {
+        const l = h * (1 - 0.29 * abs(j)) * vary(0.89, 1.15);
+        const v = Q(0.064 * j, -0.04);
+        solid(
+          v,
+          l,
+          [
+            [-0.32, 0.091],
+            [0.12, 0.083],
+            [0.73, 0.07],
+            [0.755, 0.071],
+            [0.88, 0.06],
+            [1, 0],
+          ],
+          6,
+          (k) => [rock, rock, pale, core, bloom, core][k],
+          (k) => (k === 3 ? 0.8 : k === 5 ? 0.45 : 0.12),
+          0.2 * j,
+          angle,
+          0.05,
+        );
+      }
+    } else if (i === 2) {
+      for (let j = -2; j <= 2; j++) {
+        const l = h * (1 - 0.21 * abs(j)) * vary(0.89, 1.1);
+        solid(
+          Q(0.102 * j, -0.03),
+          l,
+          [
+            [-0.37, 0.13],
+            [0.18, 0.097],
+            [0.78, 0.076],
+            [0.805, 0.079],
+            [0.96, 0.078],
+            [0.98, 0],
+          ],
+          6,
+          (k) => [rock, dark, rock, accent, dark, core][k],
+          (k) => (k === 3 ? 0.92 : k === 5 ? 0.84 : 0),
+          0.035 * j,
+          angle,
+          0.05,
+        );
+      }
+    } else if (i === 3) {
+      // Lantern fungi. The canopy catches a second, inverted band of sky.
+      tube(
+        [Q(0, -0.24), Q(0, 0.14), Q(-0.075, 0.53), Q(0.026, 0.764), Q(0.064, 0.9)],
+        [0.13 * h, 0.05 * h, 0.04 * h, 0.045 * h, 0.08 * h],
+        7,
+        rock,
+        0.05,
+      );
+      solid(
+        Q(0.064, 0.9),
+        h,
+        [
+          [0.0, 0],
+          [-0.09, 0.3],
+          [-0.086, 0.33],
+          [0.08, 0.21],
+          [0.16, 0.11],
+          [0.19, 0],
+        ],
+        13,
+        (k) => [rock, core, accent, rock, bloom, accent][k],
+        (k) => (k <= 2 ? 0.89 : 0.04),
+        0,
+        0,
+        0.078,
+      );
+      for (let j = 0; j < ribs; j++) {
+        const a = 2.4 * j;
+        const top = Q(0.06 + 0.253 * cos(a), 0.865, 0.253 * sin(a));
+        const tip = add(top, 0, -vary(0.12, 0.45) * h, 0);
+        tube([top, tip], [0.043, 0.02], 3, pale, 0.12);
+        jewel(tip, 0.72, 0.153, j % 2 ? core : accent);
+      }
+    } else if (i === 4) {
+      const mesa = [
+        [-0.32, 0.26],
+        [0.14, 0.18],
+        [0.35, 0.14],
+        [0.37, 0.15],
+        [0.41, 0.11],
+        [0.6, 0.087],
+        [0.77, 0.143],
+        [0.79, 0.137],
+        [0.82, 0.177],
+        [0.975, 0.198],
+        [1, 0],
+      ];
+      solid(
+        foot,
+        h,
+        mesa,
+        9,
+        (k) => [dark, rock, dark, rock, pale, rock, pale, accent, rock, rock, pale][k],
+        (k) => (k === 7 ? 0.4 : 0),
+        0.1,
+        angle,
+        0.24,
+      );
+      if (large)
+        for (let j = -1; j <= 1; j++) {
+          solid(
+            Q(0.073 * j, 0.92),
+            h,
+            [
+              [0, 0.038],
+              [0.19, 0.028],
+              [0.24, 0],
+            ],
+            5,
+            rock,
+          );
+        }
+    } else {
+      for (let j = 0; j < 5; j++) {
+        const dir = j * 2.4,
+          l = vary(0.13, 0.32);
+        const p = Q(cos(dir) * l, 0.47 + 0.074 * j, sin(dir) * l);
+        tube(
+          [Q(0, -0.18), Q(0, 0.26), add(p, 0, -0.19 * h, 0), p],
+          [0.076 * h, 0.044 * h, 0.028 * h, 0.019 * h],
+          6,
+          j % 2 ? accent : bloom,
+          0.11,
+        );
+        for (let k = -1; k <= 1; k++) {
+          const tip = add(p, k * 0.07 * h, (0.19 - 0.05 * abs(k)) * h, 0.051 * h * k);
+          tube([p, tip], [0.022 * h, 0.009 * h], 4, j % 2 ? accent : bloom, 0.18);
+          jewel(tip, 0.64, 0.19, core);
+        }
+      }
+    }
+    block(x, z, radius);
+  }
+  for (const side of [-1, 1]) {
+    const count = [10, 11, 13, 7, 6, 9][i];
+    for (let j = 0; j < count; j++) {
+      const x = side * (24 + 16 * rand() + j * 2.2),
+        z = -19 - 46 * rand();
+      const h = (j === 0 ? 19 : vary(6.5, 18.5)) * (i === 4 ? 1.12 : 1);
+      crest(x, z, h, vary(-0.5, 0.5), true);
+    }
+  }
+  for (let j = 0; j < clusters.length; j += 19) {
+    frame(clusters[j].n);
+    crest(0, 0, vary(6, 17), TAU * rand(), false);
+  }
+  // Suspended details never obstruct the walking routes. The first monument
+  // on each planet has its own construction and material vocabulary.
+  frame(spawn);
+  if (i === 0) {
+    for (let j = 0; j < 360; j++) {
+      const a = j * 2.4,
+        r = vary(0.2, 7.55),
+        h = 12.25 - 0.067 * r * r + vary(-0.66, 0.64);
+      const col = mix(bloom, core, vary(0.04, 0.76));
+      const branch = P(cos(a) * r, h, sin(a) * r);
+      const twig = P(cos(a) * r * 0.83, h - 1.14, sin(a) * r * 0.83);
+      tube([twig, branch], [0.076, 0.021], 3, rock);
+      for (let k = 0; k < 5; k++)
+        leaf(branch, a + k * 1.26, vary(0.41, 1.17), vary(0.19, 0.39), col, vary(-0.35, 0.96));
+      if (j % 3 === 0) {
+        const tip = add(branch, 0, -vary(2, 5.2), 0);
+        tube([branch, tip], [0.027, 0.016], 3, pale);
+        jewel(tip, vary(0.19, 0.7), 0.11, accent, 0.85);
+      }
+    }
+  } else if (i === 1) {
+    for (const side of [-1, 1])
+      for (let j = 0; j < 22; j++) {
+        const a = (j * PI) / 44;
+        const r = 5.84 + 0.91 * rand(),
+          h = 12.25 * sin(a);
+        const br = P(side * r * cos(a), h);
+        const tip = add(br, side * 1.83 * cos(a), 1.75 * sin(a) + vary(0.15, 1.73), vary(-0.63, 0.55));
+        tube([br, tip], [0.49, 0], 5, mix(core, pale, rand()), 0.43);
+        if (j >= 5 && j <= 17)
+          tube([br, add(br, -side * 1.16, -vary(1.35, 3.86), 1.35)], [0.27, 0], 4, bloom, 0.36);
+      }
+  } else if (i === 2) {
+    for (let j = 0; j < 3; j++) {
+      curve(
+        (t) => P((7.2 - 0.48 * j) * cos(t * PI), 4 + j * 1.15 + 9.1 * sin(t * PI), -3.44 + 0.55 * j),
+        40,
+        () => 0.19,
+        6,
+        j === 1 ? core : accent,
+        0.93,
+      );
+    }
+    for (let j = 0; j < 23; j++) {
+      const a = ((j + 0.5) * PI) / 23;
+      const p = P(7.6 * cos(a), 6.38 + 9.4 * sin(a), -3);
+      jewel(p, 2.56 * sin(a), 0.29, mix(core, accent, rand()), 0.95);
+    }
+  } else if (i === 3) {
+    for (let j = 0; j < 4; j++) {
+      curve(
+        (t) => P(7 * cos(t * TAU), 9 + j * 0.85 + 1.36 * sin(t * TAU + j), 6.86 * sin(t * TAU)),
+        54,
+        () => 0.039,
+        4,
+        j % 2 ? accent : core,
+        0.93,
+      );
+    }
+    for (let j = 0; j < 87; j++) {
+      const a = j * 2.4;
+      const p = P(6.94 * cos(a), 9 + 2.8 * rand() + 1.36 * sin(a), 6.94 * sin(a));
+      jewel(p, vary(0.26, 1.64), 0.097, j % 2 ? accent : core);
+    }
+  } else if (i === 4) {
+    for (let j = 0; j < 72; j++) {
+      const a = (TAU * j) / 72;
+      const end = j % 6 === 0 ? 10.41 : j % 3 === 0 ? 8.65 : 7.21;
+      const p = P(cos(a) * 6.36, 5.8 + 6.36 * sin(a), -0.57);
+      tube(
+        [p, P(end * cos(a), 5.8 + end * sin(a), -0.4)],
+        [0.216, 0],
+        4,
+        j % 3 === 0 ? core : pale,
+        j % 3 === 0 ? 0.76 : 0.12,
+      );
+    }
+  } else {
+    for (let j = 0; j < 7; j++) {
+      const a = (TAU * j) / 7;
+      curve(
+        (t) =>
+          P((7.33 - 2 * t) * cos(a + 1.31 * t), 6.1 + (7.33 - 2 * t) * sin(a + 1.31 * t), -1.36 + 1.57 * t),
+        23,
+        (t) => 0.26 * (1 - t),
+        6,
+        j % 2 ? core : accent,
+        0.54,
+      );
+    }
+  }
+  frame(spawn);
   const vs = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -856,68 +1110,197 @@ layout(location=1) in vec3 tint;
 layout(location=2) in vec3 normal;
 layout(location=3) in float energy;
 uniform mat4 vp;
-uniform vec3 sun,eye,fog;
-uniform float time;
-${surfaceAirGLSL}
-out vec3 color;
-out float opacity;
+out vec3 albedo,world,N;
+out float light;
 void main(){
-  vec3 v=eye-pos;
-  float dist=length(v);
-  vec3 zenith=normalize(pos);
-  float air=surfaceHaze(dist,dot(zenith,v)/max(.001,dist));
-  float haze=mix(smoothstep(8.,260.,dist),air,smoothstep(0.,35.,clearance));
-  float day=smoothstep(-.15,.16,dot(zenith,sun));
-  float direct=max(0.,dot(normal,sun))*day;
-  float hemi=(.37+.22*(dot(normal,zenith)*.5+.5))*(.56+.44*day);
-  float rim=pow(1.-clamp(abs(dot(normal,v/max(.001,dist))),0.,1.),3.);
-  vec3 reflected=tint*(hemi+.62*direct)+fog*(.056+rim*.14);
-  float shimmer=.905+.095*sin(2.5*time+pos.y*.73+pos.x*.17);
-  vec3 lit=mix(reflected,tint*1.32*shimmer+vec3(.09),max(0.,energy));
-  color=mix(lit,fog,haze);
-  opacity=energy<0.?(-1.-energy)*(1.-haze):1.;
+  albedo=tint;
+  light=energy;
+  N=normal;
+  world=pos;
   gl_Position=vp*vec4(pos,1.);
 }`;
   const fs = `#version 300 es
+#define WORLD ${i}
 precision highp float;
-in vec3 color;
-in float opacity;
+uniform vec3 sun,eye,fog;
+uniform float time;
+uniform sampler2D stone;
+${surfaceAirGLSL}
+in vec3 albedo,world,N;
+in float light;
 out vec4 frag;
 void main(){
-  if(opacity<1.&&fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>=opacity)discard;
-  frag=vec4(color,1.);
+  vec3 v=eye-world;
+  float d=length(v);
+  v/=max(.001,d);
+  vec3 zenith=normalize(world);
+  vec3 n=N*inversesqrt(max(1.e-6,dot(N,N)));
+  n*=dot(n,v)<0.?-1.:1.;
+  float air=surfaceHaze(d,dot(zenith,v));
+  float day=smoothstep(-.1,.19,dot(zenith,sun));
+  float direct=max(0.,dot(n,sun))*day;
+  float hemi=.31+.32*(.5+.5*dot(n,zenith));
+  float rim=pow(1.-clamp(dot(n,v),0.,1.),2.1);
+  float h=length(world)-${R.toFixed(1)};
+  // Triplanar veins follow the geometry across branch and facet seams.
+  vec3 w=n*n;
+  vec3 q=world*.079;
+  vec4 coarse=texture(stone,q.yz)*w.x+texture(stone,q.zx)*w.y+texture(stone,q.xy)*w.z;
+  q=q*5.29+.014*coarse.grr;
+  vec4 detail=texture(stone,q.yz)*w.x+texture(stone,q.zx)*w.y+texture(stone,q.xy)*w.z;
+  float band=h+coarse.r*.4+detail.r*.14;
+  float veins=1.-smoothstep(.012,.11,coarse.g);
+  float marks=1.-smoothstep(.01,.21,detail.g);
+  float strata=sin(19.*band)*.5+.5;
+  float gloss=pow(max(0.,dot(n,normalize(v+sun))),22.);
+  vec3 base=albedo;
+  float gleam=.07;
+  vec3 glow=vec3(.0);
+  #if WORLD==0
+    float green=smoothstep(.24,.66,base.g);
+    base=mix(base*vec3(.69,.76,.95),base*vec3(1.06,1.03,.82),green);
+    glow=vec3(.64,.79,.15)*green*(.31*rim+.17*veins+marks*.28);
+    glow+=vec3(.14,.34,.03)*smoothstep(.47,.63,coarse.r)*green;
+    base*=.94+.33*detail.r-.25*veins;
+  #elif WORLD==1
+    // Cold internal glints on the walls of the crystals.
+    float ice=smoothstep(.41,.83,base.b);
+    float facets=pow(max(0.,dot(n,normalize(vec3(.18,.96,.41)))),9.);
+    base*=vec3(.53,.79,1.16);
+    base*=.82+coarse.g*.36;
+    glow+=vec3(.49,.89,1.)*ice*(.44*rim+.33*abs(dot(n,sun))+
+       .116*veins+.22*facets+.094*marks);
+    gleam=.92;
+  #elif WORLD==2
+    float cracks=veins*smoothstep(.36,.69,detail.r);
+    base*=.73+.56*strata*marks;
+    glow+=vec3(.91,.13,.032)*(.43*cracks+.27*rim+.11*strata*marks);
+    gleam=.36;
+  #elif WORLD==3
+    base*=vec3(.91,.68,1.064);
+    glow+=vec3(.17,.69,.96)*(.125*veins+.43*rim);
+    glow+=vec3(1.,.31,.81)*smoothstep(.38,.64,base.b)*(.37*marks+.31*rim);
+    glow+=vec3(.39,.64,1.)*smoothstep(.62,.87,detail.b);
+  #elif WORLD==4
+    float stripe=smoothstep(.094,.93,strata+.43*sin(3.4*band)+.37*coarse.r);
+    base*=.76+.116*stripe-.19*veins+.22*coarse.r;
+    glow+=vec3(1.,.64,.27)*(.339*rim+.043*stripe+.09*veins*marks);
+    gleam=.52;
+  #else
+    float coral=smoothstep(.18,.53,base.g);
+    base*=.77+.3*coarse.g;
+    glow+=vec3(.06,.68,.99)*(.51*rim+.118*veins+.19*marks*coral);
+    glow+=vec3(.1,.64,.64)*coral*(.29+.16*sin(band*8.+time*.84));
+    gleam=.74;
+  #endif
+  base*=.69+.31*coarse.r+.26*detail.r;
+  vec3 sky=mix(fog,vec3(.51,.69,.99),.56);
+  vec3 lit=base*((sky+vec3(.18,.22,.1))*hemi+vec3(.99,.82,.63)*direct);
+  lit=(lit+glow+vec3(gleam*gloss)+fog*rim*.16)*(.38+.62*day);
+  float power=.91+.09*sin(2.75*time+band*.97);
+  lit=mix(lit,albedo*power*1.26+glow*.41+vec3(.057),min(.98,light));
+  float facing=pow(clamp(-dot(v,sun),0.,1.),8.);
+  vec3 haze=mix(fog,vec3(1.,.811,.644),.45*facing);
+  lit+=vec3(.96,.71,.49)*rim*pow(facing,2.)*.28;
+  frag=vec4(mix(lit,haze,air),1.);
 }`;
+  const centres = sites.flatMap((site) => shade(site.n, R + height(site.n)));
+  const air = airborneLife(i, centres, beacons, accent);
   const mesh = data.subarray(0, end);
   data = null;
   let vao, buffer, program, uniform;
-  function draw(gl, view) {
-    const previous = gl.getParameter(gl.CURRENT_PROGRAM),
-      old = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
-    if (!program) {
-      const binding = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
-      program = groundProgram(gl, vs, fs);
-      uniform = {};
-      for (const key of ["vp", "sun", "eye", "fog", "time", "clearance"])
-        uniform[key] = gl.getUniformLocation(program, key);
-      vao = gl.createVertexArray();
-      gl.bindVertexArray(vao);
-      buffer = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
-      for (let k = 0; k < 4; k++) {
-        gl.enableVertexAttribArray(k);
-        gl.vertexAttribPointer(k, k === 3 ? 1 : 3, gl.FLOAT, false, 40, k * 12);
-      }
-      gl.bindBuffer(gl.ARRAY_BUFFER, binding);
+  // One orthographic depth pass gives even tiny props a legible shadow.
+  // Quantize its origin in light-space texels to keep edges still as we walk.
+  let shadeTexture, shadePass, shadeBuffer, shadeLocation;
+  const lightFrame = new Float32Array(16);
+  let shadowSize = 0;
+  function cast(gl, view) {
+    const oldVAO = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+    if (!program) prepare(gl);
+    if (!shadePass) {
+      shadowSize = Math.min(1536, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+      shadePass = groundProgram(
+        gl,
+        `#version 300 es
+        layout(location=0) in vec3 pos;
+        uniform mat4 lightSpace;
+        void main(){
+          gl_Position = lightSpace * vec4(pos,1.);
+        }`,
+        `#version 300 es
+        precision highp float;
+        void main(){}`,
+      );
+      shadeLocation = gl.getUniformLocation(shadePass, "lightSpace");
+      shadeTexture = gl.createTexture();
+      const previous = gl.getParameter(gl.TEXTURE_BINDING_2D);
+      gl.bindTexture(gl.TEXTURE_2D, shadeTexture);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, shadowSize, shadowSize);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindTexture(gl.TEXTURE_2D, previous);
+      const oldFBO = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
+      shadeBuffer = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, shadeBuffer);
+      gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadeTexture, 0);
+      gl.drawBuffers([gl.NONE]);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, oldFBO);
     }
+    gl.bindVertexArray(oldVAO);
+    if (view.altitude < 70) {
+      const w = 56,
+        r = norm(view.eye),
+        axis = norm(cross(view.sun, r)),
+        t = cross(view.sun, axis);
+      const origin = sub(view.eye, shade(r, view.altitude));
+      for (let j = 0; j < 3; j++) {
+        lightFrame[j * 4] = axis[j] / w;
+        lightFrame[j * 4 + 1] = t[j] / w;
+        lightFrame[j * 4 + 2] = -view.sun[j] / 165;
+      }
+      for (let j = 0; j < 3; j++) {
+        let d = -lightFrame[j] * origin[0] - lightFrame[j + 4] * origin[1] - lightFrame[j + 8] * origin[2];
+        if (j < 2) d = (Math.round(d * shadowSize * 0.5) * 2) / shadowSize;
+        lightFrame[12 + j] = d;
+      }
+      lightFrame[15] = 1;
+      const oldFBO = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
+      const oldView = gl.getParameter(gl.VIEWPORT);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, shadeBuffer);
+      gl.viewport(0, 0, shadowSize, shadowSize);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(shadePass);
+      gl.bindVertexArray(vao);
+      gl.uniformMatrix4fv(shadeLocation, false, lightFrame);
+      drawBatches(gl, surfaceVisibility({ eye: view.eye, vp: lightFrame }, R, inner));
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, oldFBO);
+      gl.viewport(...oldView);
+      gl.bindVertexArray(oldVAO);
+    }
+    return { lightFrame, shadeTexture };
+  }
+  function prepare(gl) {
+    const binding = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+    program = groundProgram(gl, vs, fs);
+    uniform = {};
+    for (const key of ["vp", "sun", "eye", "fog", "time", "clearance", "stone"])
+      uniform[key] = gl.getUniformLocation(program, key);
+    vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
-    gl.useProgram(program);
-    gl.uniformMatrix4fv(uniform.vp, false, view.vp);
-    for (const key of ["sun", "eye", "fog"]) gl.uniform3fv(uniform[key], view[key]);
-    gl.uniform1f(uniform.time, view.time);
-    gl.uniform1f(uniform.clearance, view.altitude ?? 0);
-    // Sorted clusters let neighbouring draws share a contiguous vertex range.
-    const visible = surfaceVisibility(view, R, inner);
+    buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+    for (let k = 0; k < 4; k++) {
+      gl.enableVertexAttribArray(k);
+      gl.vertexAttribPointer(k, k === 3 ? 1 : 3, gl.FLOAT, false, 40, k * 12);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, binding);
+  }
+  function drawBatches(gl, visible) {
     let start = 0,
       count = 0;
     for (const b of batches) {
@@ -930,14 +1313,226 @@ void main(){
       }
     }
     if (count) gl.drawArrays(gl.TRIANGLES, start, count);
+  }
+  function draw(gl, view) {
+    const previous = gl.getParameter(gl.CURRENT_PROGRAM),
+      old = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+    if (!program) {
+      prepare(gl);
+    }
+    gl.bindVertexArray(vao);
+    gl.useProgram(program);
+    const oldUnit = gl.getParameter(gl.ACTIVE_TEXTURE);
+    gl.activeTexture(gl.TEXTURE0);
+    const oldStone = gl.getParameter(gl.TEXTURE_BINDING_2D);
+    gl.bindTexture(gl.TEXTURE_2D, view.rockTexture);
+    gl.uniform1i(uniform.stone, 0);
+    gl.uniformMatrix4fv(uniform.vp, false, view.vp);
+    for (const key of ["sun", "eye", "fog"]) gl.uniform3fv(uniform[key], view[key]);
+    gl.uniform1f(uniform.time, view.time);
+    gl.uniform1f(uniform.clearance, view.altitude ?? 0);
+    // Sorted clusters let neighbouring draws share a contiguous vertex range.
+    const visible = surfaceVisibility(view, R, inner);
+    drawBatches(gl, visible);
+    air.render(gl, view);
+    gl.bindTexture(gl.TEXTURE_2D, oldStone);
+    gl.activeTexture(oldUnit);
     gl.bindVertexArray(old);
     gl.useProgram(previous);
   }
   function dispose(gl) {
+    air.dispose(gl);
+    if (shadePass) {
+      gl.deleteProgram(shadePass);
+      gl.deleteFramebuffer(shadeBuffer);
+      gl.deleteTexture(shadeTexture);
+      shadePass = shadeBuffer = shadeTexture = null;
+    }
     if (program) gl.deleteProgram(program);
     if (vao) gl.deleteVertexArray(vao);
     if (buffer) gl.deleteBuffer(buffer);
     program = vao = buffer = null;
   }
-  return { draw, dispose, landmark, sites, obstacles, mesh, batches };
+  return { draw, cast, dispose, landmark, sites, obstacles, mesh, batches };
+}
+
+// Flocks circle the local landmarks and a few remote groves. Wings and
+// streamers are a continuous surface deformed by a travelling wave.
+function airborneLife(i, centres, beacons, accent) {
+  const vertex = `#version 300 es
+    precision highp float;
+    uniform mat4 vp;
+    uniform vec3 eye,fog;
+    uniform vec3 centre[4];
+    uniform float time;
+    uniform vec3 accent;
+    out vec3 wing;
+    void main(){
+      int group=gl_InstanceID/8;
+      float j=float(gl_InstanceID%8);
+      float s=fract(j*.6827+float(group)*.423);
+      vec3 origin=centre[group];
+      vec3 up=normalize(origin);
+      vec3 a=normalize(cross(abs(up.x)>.91?vec3(0,0,1):vec3(1,0,0),up));
+      vec3 b=cross(a,up);
+      float t=time*.236+j*.14+1.67+float(group);
+      vec3 outward=cos(t)*a+sin(t)*b;
+      vec3 tangent=cos(t)*b-sin(t)*a;
+      float wave=3.77*time+8.*s;
+      vec3 pos=origin+(14.+s*8.)*outward+(14.33+6.8*s+1.93*cos(t*3.1)+.33*sin(wave))*up;
+      float side=gl_VertexID<72?-1.:1.;
+      int point=gl_VertexID%6;
+      float u=(float((gl_VertexID%72)/6)+(point==0||point==1||point==4?0.:1.))/12.;
+      float trailing=point==1||point==4||point==5?1.:0.;
+      float curve=.39*u*sin(wave-1.72*u)+.063*sin(wave+3.*u)+.18*u*side;
+      float v=.367-.614*u*u;
+      v-=trailing*(.64*(1.-u)+.79*exp(-19.*u));
+      vec3 fin=outward*side*u+up*curve+tangent*v;
+      vec3 world=pos+mix(1.03,2.52,s)*fin;
+      gl_Position=vp*vec4(world,1.);
+      float haze=smoothstep(25.,181.,distance(eye,world));
+      vec3 back=mix(vec3(.024,.051,.088),accent*.61,u*u);
+      vec3 edge=mix(accent,vec3(1.),.25);
+      wing=mix(mix(back,edge,trailing*(.33+.5*u)),fog,haze);
+    }`;
+  const fragment = `#version 300 es
+    precision highp float;
+    in vec3 wing;
+    out vec4 frag;
+    void main(){frag=vec4(wing,1.);}`;
+  const dust = `#version 300 es
+    #define WORLD ${i}
+    precision highp float;
+    uniform mat4 vp;
+    uniform vec3 eye;
+    uniform float scale,time;
+    uniform highp int sparks;
+    layout(location=0) in vec3 pos;
+    layout(location=1) in vec4 hue;
+    out vec4 pigment;
+    float hash(float x){return fract(sin(x*.0825238)*1732.918);}
+    void main(){
+      float id=float(gl_VertexID);
+      float seed=hash(id+177.);
+      vec3 particle;
+      float size;
+      if(sparks==1){
+        vec3 diff=pos-eye;
+        float d=max(.01,length(diff));
+        particle=pos-diff*min(.4,hue.w/d*1.23);
+        pigment=vec4(hue.xyz,.41+.08*sin(time*3.+seed*26.));
+        size=max(.32,hue.w)*9.;
+        pigment.a*=smoothstep(.2,1.7,d)*(1.-smoothstep(74.,187.,d));
+      }else{
+        vec3 up=normalize(eye);
+        vec3 wind=normalize(cross(abs(up.z)>.91?vec3(1,0,0):vec3(0,0,1),up));
+        vec3 seedPos=36.*vec3(hash(id),hash(id+77.),hash(id+38.));
+        float wobble=sin(time*.8+seed*35.);
+        #if WORLD==1
+          vec3 drift=wind*(time*.86+1.14*wobble)-up*(time*(.79+seed*.74));
+          pigment=vec4(.73,.92,1.,.84);
+          size=.107;
+        #elif WORLD==2
+          vec3 drift=wind*(.56*time+.53*wobble)+up*(time*(.67+1.33*seed));
+          pigment=vec4(1.32,.49,.06,.86);
+          size=.153;
+        #elif WORLD==4
+          vec3 drift=wind*(time*3.8)+up*.8*wobble;
+          pigment=vec4(1.,.64,.325,.69);
+          size=.116;
+        #else
+          vec3 drift=wind*(time*.46+wobble*.71)+up*(time*.3+.74*wobble);
+          #if WORLD==0
+            pigment=vec4(1.,.933,.38,.91);
+          #elif WORLD==5
+            pigment=vec4(.49,.87,1.,.72);
+          #else
+            pigment=vec4(.41,.87,1.,.97);
+          #endif
+          size=.231;
+        #endif
+        vec3 delta=mod(seedPos+drift-eye,36.)-18.;
+        particle=eye+delta;
+        float fade=smoothstep(1.,3.,length(delta))*(1.-smoothstep(11.,18.,length(delta)));
+        pigment.a*=fade*(.75+.25*sin(time*2.+seed*43.));
+        size*=.4+seed*.89;
+      }
+      gl_Position=vp*vec4(particle,1.);
+      gl_PointSize=clamp(scale*size/max(.01,gl_Position.w),1.,228.);
+    }`;
+  const light = `#version 300 es
+    precision highp float;
+    uniform highp int sparks;
+    in vec4 pigment;
+    out vec4 frag;
+    void main(){
+      vec2 p=gl_PointCoord*2.-1.;
+      float r=dot(p,p);
+      float core=sparks==1?.0:exp(-61.*r);
+      float halo=exp(-6.*r);
+      frag=vec4(pigment.rgb*(core+.34*halo),pigment.a);
+    }`;
+  let wingPass, lightPass, haloBuffer, haloVAO;
+  function shader(gl, vs, fs, names) {
+    const program = groundProgram(gl, vs, fs),
+      table = { program };
+    for (const name of ["vp", "time", "eye", ...names]) table[name] = gl.getUniformLocation(program, name);
+    return table;
+  }
+  function render(gl, view) {
+    if (view.altitude > 89) return;
+    if (!wingPass) {
+      wingPass = shader(gl, vertex, fragment, ["fog", "centre", "accent"]);
+      lightPass = shader(gl, dust, light, ["scale", "sparks"]);
+      haloVAO = gl.createVertexArray();
+      gl.bindVertexArray(haloVAO);
+      const binding = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+      haloBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, haloBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(beacons), gl.STATIC_DRAW);
+      for (let k = 0; k < 2; k++) {
+        gl.enableVertexAttribArray(k);
+        gl.vertexAttribPointer(k, k === 0 ? 3 : 4, gl.FLOAT, false, 28, k * 12);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, binding);
+    }
+    function use(p) {
+      gl.useProgram(p.program);
+      gl.uniform3fv(p.eye, view.eye);
+      gl.uniformMatrix4fv(p.vp, false, view.vp);
+      gl.uniform1f(p.time, view.time);
+    }
+    gl.bindVertexArray(null);
+    use(wingPass);
+    gl.uniform3fv(wingPass.centre, centres);
+    gl.uniform3fv(wingPass.fog, view.fog);
+    gl.uniform3fv(wingPass.accent, accent);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 144, 32);
+    const src = gl.getParameter(gl.BLEND_SRC_RGB),
+      dst = gl.getParameter(gl.BLEND_DST_RGB);
+    const srcA = gl.getParameter(gl.BLEND_SRC_ALPHA),
+      dstA = gl.getParameter(gl.BLEND_DST_ALPHA);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    use(lightPass);
+    gl.uniform1f(lightPass.scale, gl.drawingBufferHeight / (2 * view.tan));
+    gl.uniform1i(lightPass.sparks, 0);
+    gl.drawArrays(gl.POINTS, 0, [832, 1864, 1612, 784, 1200, 716][i]);
+    gl.bindVertexArray(haloVAO);
+    gl.uniform1i(lightPass.sparks, 1);
+    gl.drawArrays(gl.POINTS, 0, beacons.length / 7);
+    gl.blendFuncSeparate(src, dst, srcA, dstA);
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+  }
+  function dispose(gl) {
+    if (!wingPass) return;
+    gl.deleteProgram(wingPass.program);
+    if (lightPass) gl.deleteProgram(lightPass.program);
+    gl.deleteBuffer(haloBuffer);
+    gl.deleteVertexArray(haloVAO);
+    wingPass = lightPass = haloBuffer = haloVAO = null;
+  }
+  return { render, dispose };
 }

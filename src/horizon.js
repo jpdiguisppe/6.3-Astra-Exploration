@@ -1,18 +1,18 @@
 // Surface observer. Sky colors are in the same display space as the terrain.
 function createHorizon(i) {
   const fog = [
-    [0.6, 0.85, 0.79],
+    [0.77, 0.87, 0.77],
     [0.72, 0.82, 0.95],
     [0.93, 0.43, 0.27],
-    [0.79, 0.59, 0.91],
+    [0.84, 0.49, 0.84],
     [0.96, 0.68, 0.43],
     [0.5, 0.84, 0.92],
   ][i];
   const middle = [
-    [0.085, 0.335, 0.36],
+    [0.058, 0.318, 0.397],
     [0.135, 0.286, 0.54],
     [0.425, 0.125, 0.14],
-    [0.31, 0.115, 0.44],
+    [0.16, 0.052, 0.35],
     [0.49, 0.255, 0.2],
     [0.057, 0.365, 0.565],
   ][i];
@@ -171,7 +171,7 @@ void main(){
   vec3 deep=sky*.09+vec3(.004,.007,.021);
   vec3 air=mix(fog,mix(sky,deep,smoothstep(.025,.56,y)),h);
   vec3 field=sphere(stars,rd,.074*seed+.214);
-  vec3 col=air+field*smoothstep(.055,.4,y)*.93;
+  vec3 col=air+field*smoothstep(.055,.51,y)*.51;
   if(world==1||world==3){
     vec2 u=rd.xz/(.34+y)*2.1;
     float warp=vapourNoise(2.*u+.02*time);
@@ -193,11 +193,11 @@ void main(){
   vec3 tint=mix(fog,solar,dusk);
   vec3 vapor=mix(col*.85,tint,.32+.47*dusk);
   vapor+=solar*.19*exp(-26.*abs(wisps-.588));
-  col=mix(col,vapor,cover*.61);
+  col=mix(col,vapor,cover*.48);
   // Forward scattering, bright inner aureole and a small stellar disk.
   float size=world==2?.042:world==4?.036:.029;
   float edge=max(0.,chord-size);
-  col+=h*solar*(.27*exp(-2.35*edge)+.51*exp(-8.1*edge)+.51*exp(-49.*edge))*(1.-.25*cover);
+  col+=h*solar*(.21*exp(-2.35*edge)+.51*exp(-8.1*edge)+.51*exp(-49.*edge))*(1.-.25*cover);
   float halo=exp(-abs(rd.y-sun.y)*173.-chord*5.);
   col+=solar*.174*halo;
   float w=fwidth(chord);

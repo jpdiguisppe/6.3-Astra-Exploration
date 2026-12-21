@@ -132,6 +132,8 @@ function pullAway(g) {
   if (keys.has("KeyQ") || keys.has("KeyE")) heldVerticalAxis ??= g.flight.frame.toSpace(g.n);
   pitch = -Math.asin(clamp(cam.fwd[1], -1, 1));
   yaw = Math.atan2(-cam.fwd[0], -cam.fwd[2]);
+  const r0 = [cos(yaw), 0, -sin(yaw)];
+  orbitalRoll = Math.atan2(dot(cam.right, approachCross(r0, cam.fwd)), dot(cam.right, r0));
   trackBody(bodies[g.i]);
   endApproach(g);
   leaveGround();
@@ -166,7 +168,9 @@ function flyApproach(g, dt) {
   steerApproach(f, key("ArrowRight", "ArrowLeft") * dt * 1.3, key("ArrowDown", "ArrowUp") * dt * 1.3);
   const thrust = key("KeyW", "KeyS") + stick.z,
     side = key("KeyD", "KeyA") + stick.x,
-    rise = key("KeyE", "KeyQ");
+    liftKey = key("KeyE", "KeyQ");
+  if (thrust || side || liftKey) f.assisted = false;
+  const rise = liftKey || (f.assisted ? 1 : 0);
   if (thrust || rise) f.cruise = 0;
   const vertical = heldVerticalAxis ? f.frame.toLocal(heldVerticalAxis) : g.n;
   const vector = plus(plus(gain(f.fwd, thrust || f.cruise), gain(f.right, side)), gain(vertical, rise));
@@ -203,4 +207,30 @@ function approachView(g) {
   const details = Math.ceil(g.altitude) + " m above terrain · " + Math.round(f.speed) + " m/s";
   if ($("#details").textContent !== details) $("#details").textContent = details;
   return { fraction, view };
+}
+
+// Cross from terrain following to free atmospheric flight without moving
+// the camera or resetting its tangent frame. E can stay held into space.
+function startClimb(g, assisted = false) {
+  if (!g.gliding || g.flight || sheet.open || passage) return;
+  const { right, up, fwd } = surfaceView(g);
+  const spin = planetTime(g.i),
+    radius = g.R + g.terrain.height(g.n) + 1.75 + g.lift;
+  g.altitude = g.lift;
+  g.lift = g.glideBlend = g.dx = g.dz = 0;
+  g.ceiling = glideHeight;
+  g.gliding = false;
+  g.flight = { right, up, fwd, spin, frame: planetFrame(g.i, spin), radius, speed: 0, cruise: 0, assisted };
+  mode = select.value = "fly";
+  trackBody(null);
+  selectedWorld = g.i;
+  vel = vec();
+  flyStep = 0;
+  transition = null;
+  heldVerticalAxis = null;
+  root.dataset.state = "approach";
+  $(".marker").hidden = true;
+  $("#phase").textContent = "Ascent";
+  status.textContent = "Climbing above " + labels[g.i];
+  wake();
 }

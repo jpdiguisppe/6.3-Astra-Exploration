@@ -4,7 +4,7 @@ const surfaceAirGLSL = `
   uniform float clearance;
   float surfaceHaze(float distanceToEye, float facing){
     float d=distanceToEye*inversesqrt(1.+clearance*clearance/(43.*43.));
-    float haze=mix(smoothstep(7.,277.,d),1.-exp(-d*.0052),.46);
+    float haze=mix(smoothstep(2.,179.,d),1.-exp(-d*.0106),.56);
     haze=mix(haze,1.,smoothstep(280.,470.,d));
     float limb=1.-clamp(facing,0.,1.);
     return mix(haze,1.,.59*limb*limb*limb*smoothstep(0.,64.,clearance));
@@ -345,6 +345,7 @@ function createTerrain(i, sun, R) {
     return pixels;
   }
   const atlas = material();
+  const meadow = groundCover(i, R, height);
   const vert = `#version 300 es
   precision highp float;
   layout(location=0) in vec4 positionHeight;
@@ -393,6 +394,8 @@ function createTerrain(i, sun, R) {
   precision highp float;
   uniform vec3 eye,sun,fog;
   uniform sampler2D stone;
+  uniform highp sampler2DShadow canopy;
+  uniform mat4 lightSpace;
   uniform float time,radius;
   ${surfaceAirGLSL}
   in vec3 world;
@@ -425,6 +428,9 @@ function createTerrain(i, sun, R) {
     float uneven=.47*chips.r+.32*grit.r+.21*dust.r;
     float jagged=1.-smoothstep(.07,.24,chips.g);
     float slope=1.-dot(n,up);
+    float seams=1.-smoothstep(.021,.113,strata.g);
+    float strataMark=sin(9.*altitude+strata.r*9.+chips.r*4.);
+    float ridges=smoothstep(4.,18.,altitude+.23*strataMark);
     float cliff=smoothstep(.062,.39,slope+.22*(strata.r-.5));
     float lightSoil=smoothstep(.25,.78,patches+.24*(uneven-.5));
     float micro=uneven*.68+pebbles*.24+.12*chips.b+.043*grain-.084*jagged;
@@ -475,6 +481,34 @@ function createTerrain(i, sun, R) {
       micro=mix(.48*micro,.036*ripple+.034*grit.r,pool);
       spec=.16+.62*pool;gloss=78.;
     #endif
+    // Coarser stratification and exposed ice or stone on the higher slopes.
+    rock*=.83+.32*strata.r+.093*strataMark-.23*seams;
+    #if WORLD == 0
+      base=mix(base,vec3(.14,.26,.32),ridges*.42);
+      base+=vec3(.09,.139,.021)*seams;
+    #elif WORLD == 1
+      base=mix(base,vec3(.033,.43,.72),.18+.3*ridges);
+      base+=vec3(.33,.62,.91)*smoothstep(.74,.89,dust.a);
+      micro+=.056*seams;
+    #elif WORLD == 2
+      emit+=vec3(.47,.038,.003)*smoothstep(.51,.72,chips.r)*jagged;
+      base*=.62+.34*strata.r;
+    #elif WORLD == 3
+      base*=vec3(.66,.6,1.);
+      emit+=vec3(.551,.145,.923)*seams*smoothstep(.32,.76,mass.r+.16*chips.r)*(.72+.28*sin(time*1.41+rot.x*.74));
+    #elif WORLD == 4
+      rock*=.94+.15*strataMark;
+      base=mix(base,vec3(1.,.54,.247),.68*smoothstep(.63,.91,strata.r));
+      base*=.942+.33*wind;
+      micro+=.036*wind;
+    #else
+      float shimmer=.15*time;
+      vec4 wave1=stoneAt(q*.041+shimmer*.12,weights);
+      vec4 wave2=stoneAt(q*.069-shimmer*.22,weights);
+      float caustic=1.-smoothstep(.03,.28,min(wave1.g,wave2.g));
+      emit+=vec3(.035,.312,.231)*pool*caustic;
+      micro+=pool*.17*(wave1.r+wave2.r);
+    #endif
     // Screen-space height gradient expressed on the local tangent plane.
     vec3 dx=dFdx(world),dy=dFdy(world);
     vec3 R1=cross(dy,n),R2=cross(n,dx);
@@ -486,23 +520,58 @@ function createTerrain(i, sun, R) {
     base*=1.+aerial*(.18*(lightSoil-.5)+.11*smoothstep(1.,24.,altitude));
     float night=aerial*(1.-smoothstep(-.15,.16,dot(up,sun)));
     float sunlight=smoothstep(.04,.985,shadowAO.x)*(1.-night);
+    float shade=1.;
+    if(clearance < 70.){
+      vec3 uv=(lightSpace*vec4(world+.058*up,1.)).xyz*.5+.5;
+      vec3 delta=vec3(.64/vec2(textureSize(canopy,0)),0.);
+      float lit=.25*(texture(canopy,uv+delta)+texture(canopy,uv-delta)
+        +texture(canopy,uv+vec3(-delta.x,delta.y,0.))+texture(canopy,uv+vec3(delta.x,-delta.y,0.)));
+      float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+      shade=mix(lit,1.,max(smoothstep(.39,.5,edge),smoothstep(45.,70.,clearance)));
+    }
+    sunlight*=shade;
     float diffuse=max(dot(sun,n),0.)*sunlight;
     float shine=pow(max(dot(reflect(-sun,n),V),0.),gloss)*spec*sunlight;
+    float rim=pow(1.-clamp(dot(n,V),0.,1.),3.);
     vec3 sky=mix(fog,vec3(.64,.74,.87),.48);
     vec3 ambient=sky*(.26+.29*max(dot(n,up),0.))+.08;
+    ambient*=mix(vec3(.67,.78,.964),vec3(1.),shade);
     ambient*=mix(vec3(1.),vec3(.35,.42,.59),night);
-    vec3 col=base*(ambient+vec3(.83,.754,.66)*diffuse)*shadowAO.y+shine+emit;
+    vec3 col=base*(ambient+vec3(.96,.79,.65)*diffuse)*shadowAO.y+shine+emit;
+    col+=rim*sunlight*vec3(.14,.13,.12);
+    vec3 reflected=reflect(-V,n);
+    float catchlight=pow(clamp(dot(sun,reflected),.0,1.),43.);
+    #if WORLD==1
+      col+=vec3(.31,.66,1.)*rim*.37+.38*catchlight;
+    #elif WORLD==4
+      col*=.89+.27*shade;
+    #endif
     #if WORLD == 5
-      col=mix(col,fog,pool*.52*pow(1.-max(dot(V,n),0.),3.));
+      vec3 water=mix(fog,vec3(.09,.21,.42),smoothstep(.04,.61,dot(reflected,up)));
+      col=mix(col,water,pool*(.11+.69*rim));
+      col+=vec3(1.,.84,.58)*catchlight*pool*.86*shade;
     #endif
     float haze=surfaceHaze(d,dot(V,up));
-    fragColor=vec4(mix(col,fog,haze),1.);
+    float facing=pow(clamp(-dot(V,sun),0.,1.),8.);
+    fragColor=vec4(mix(col,mix(fog,vec3(1.,.811,.644),.45*facing),haze),1.);
   }`;
   let program, vao, vbo, ibo, tex, topo, loc;
   function setup(gl) {
     program = groundProgram(gl, vert, frag);
     loc = {};
-    for (const name of ["vp", "eye", "sun", "fog", "time", "stone", "radius", "topo", "clearance"])
+    for (const name of [
+      "canopy",
+      "lightSpace",
+      "vp",
+      "eye",
+      "sun",
+      "fog",
+      "time",
+      "stone",
+      "radius",
+      "topo",
+      "clearance",
+    ])
       loc[name] = gl.getUniformLocation(program, name);
     const oldArray = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
     vao = gl.createVertexArray();
@@ -532,7 +601,7 @@ function createTerrain(i, sun, R) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   }
-  function draw(gl, view) {
+  function draw(gl, view, scenery) {
     const oldProgram = gl.getParameter(gl.CURRENT_PROGRAM);
     const oldVao = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
     const unit = gl.getParameter(gl.ACTIVE_TEXTURE);
@@ -541,7 +610,14 @@ function createTerrain(i, sun, R) {
     gl.activeTexture(gl.TEXTURE1);
     const oldTopo = gl.getParameter(gl.TEXTURE_BINDING_2D);
     if (!program) setup(gl);
+    view.rockTexture = tex;
+    const cast = scenery.cast(gl, view);
     gl.useProgram(program);
+    gl.activeTexture(gl.TEXTURE2);
+    const oldShade = gl.getParameter(gl.TEXTURE_BINDING_2D);
+    gl.bindTexture(gl.TEXTURE_2D, cast.shadeTexture);
+    gl.uniform1i(loc.canopy, 2);
+    gl.uniformMatrix4fv(loc.lightSpace, false, cast.lightFrame);
     gl.bindVertexArray(vao);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, topo);
@@ -569,6 +645,9 @@ function createTerrain(i, sun, R) {
       }
     }
     if (total) gl.drawElements(gl.TRIANGLES, total, gl.UNSIGNED_INT, begin * 4);
+    meadow.draw(gl, view, cast);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, oldShade);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, oldTopo);
     gl.activeTexture(gl.TEXTURE0);
@@ -579,6 +658,7 @@ function createTerrain(i, sun, R) {
   }
   function dispose(gl) {
     if (!program) return;
+    meadow.dispose(gl);
     gl.deleteVertexArray(vao);
     gl.deleteBuffer(vbo);
     gl.deleteBuffer(ibo);
@@ -588,4 +668,174 @@ function createTerrain(i, sun, R) {
     program = vao = vbo = ibo = tex = topo = loc = null;
   }
   return { height, draw, dispose, vertices, indices, patches, inner };
+}
+
+// Project the nearest field of ground cover onto the exact walking triangles.
+// Use integer chart coordinates so that a given tuft is always in the same spot.
+function groundCover(i, radius, height) {
+  const foliage = i === 0 || i === 3 || i === 5;
+  const extent = foliage ? 54 : 34,
+    spacing = foliage ? 0.47 : 0.75;
+  const grass = new Float32Array((2 * extent + 1) ** 2 * 4);
+  const vertex = `#version 300 es
+    #define WORLD ${i}
+    precision highp float;
+    layout(location=0) in vec4 anchor;
+    uniform mat4 vp,lightSpace;
+    uniform highp sampler2DShadow shadeTex;
+    uniform vec3 eye;
+    uniform float time;
+    out vec3 tint;
+    float scramble(float a){return fract(52.982*fract(a));}
+    void main(){
+      vec3 v=anchor.xyz, n=normalize(v);
+      float d=distance(v,eye);
+      float seed=anchor.w;
+      int k=gl_VertexID%9;
+      float strand=float(gl_VertexID/9);
+      float u=scramble(seed+strand*.1393);
+      float len=scramble(seed*1.57+strand*.45);
+      float a=6.283*seed+2.4*strand;
+      vec3 x=normalize(cross(abs(n.x)>.8?vec3(0,1,0):vec3(1,0,0),n));
+      vec3 z=cross(x,n);
+      vec3 along=sin(a)*x+cos(a)*z;
+      vec3 side=cos(a)*x-sin(a)*z;
+      // Two triangles at the base and one tapered triangle at the tip.
+      float bend=k==8?1.:(k==0||k==1||k==4?0.:.54);
+      float edge=k==8?0.:(k==0||k==2||k==3||k==6?-1.:1.);
+      float wind=sin(1.52*time+dot(v,vec3(.88,.39,.42)))+.4*sin(2.6*time+a);
+      float patchiness=.5+.27*sin(dot(v,vec3(.51,.69,.32)))+.23*cos(dot(v,vec3(.7,-.28,.53)));
+      float scatter=mix(.18,1.,smoothstep(.18,.68,patchiness+.43*(seed-.5)));
+      vec3 root,top;
+      float h,width,lean;
+      #if WORLD==0
+        h=.49;width=.036;lean=.63;
+        root=vec3(.026,.14,.16);
+        top=mix(vec3(.04,.55,.33),vec3(.73,.89,.35),seed);
+        if(seed>.943&&strand<2.){top=vec3(1.35,.54,.21);width=.048;h=.72;}
+      #elif WORLD==3
+        h=.36;width=.043;lean=.32;
+        root=vec3(.12,.04,.28);
+        top=mix(vec3(.38,.12,.73),vec3(1.,.32,.82),u);
+        if(seed>.94){top=vec3(.2,1.38,1.48);width=.028;h=.62;}
+      #elif WORLD==5
+        h=.46;width=.036;lean=.33;
+        scatter*=smoothstep(-.05,.26,length(v)-${radius.toFixed(1)});
+        root=vec3(.02,.14,.26);
+        top=mix(vec3(.11,.99,.83),vec3(.97,.95,.35),u);
+        if(seed>.72)top=vec3(1.24,.41,.44);
+      #elif WORLD==4
+        h=.39;width=.019;lean=.49;
+        scatter*=smoothstep(.81,.99,seed);
+        root=vec3(.43,.16,.07);top=vec3(1.25,.8,.38);
+      #elif WORLD==1
+        wind=0.;h=.31;width=.049;lean=.3;
+        scatter*=smoothstep(.79,.99,seed);
+        root=vec3(.05,.316,.63);top=vec3(1.,1.47,1.86);
+      #else
+        wind=0.;h=.16;width=.071;lean=.19;
+        scatter*=smoothstep(.73,.95,seed);
+        root=vec3(.07,.034,.09);top=vec3(.53,.155,.109);
+      #endif
+      float size=scatter*(.61+.75*len)*(1.-smoothstep(13.,20.,d));
+      if(size<.127){gl_Position=vec4(2.,2.,2.,1.);return;}
+      v+=along*(.15*u-.03+size*bend*bend*h*lean)+side*size*width*edge;
+      v+=n*(bend*size*h-.066)+x*wind*bend*bend*h*size*.31;
+      vec3 uv=(lightSpace*vec4(v,1.)).xyz*.5+.5;
+      float sun=texture(shadeTex,uv);
+      tint=mix(root,top,bend*(.81+.28*len));
+      tint*=mix(vec3(.44,.59,.74),vec3(1.06,1.,.88),sun);
+      gl_Position=vp*vec4(v,1.);
+    }`;
+  const fragment = `#version 300 es
+    precision highp float;
+    in vec3 tint;
+    out vec4 frag;
+    void main(){frag=vec4(tint,1.);}`;
+  let vao,
+    buffer,
+    program,
+    loc,
+    count = 0,
+    center;
+  function scatter(gl, eye) {
+    const distance = Math.hypot(...eye);
+    const n = eye.map((v) => v / distance);
+    if (center && Math.hypot(...n.map((v, k) => v - center[k])) * radius < 4) return;
+    center = n;
+    const axis = n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs)));
+    const s = (axis + 1) % 3,
+      t = (axis + 2) % 3;
+    const h = Math.abs(n[axis]);
+    // Quantized projected cells remain stable while the player walks.
+    const q = [0, 0, 0];
+    q[axis] = Math.sign(n[axis]) * radius;
+    const u0 = Math.round((n[s] * radius) / (h * spacing)),
+      v0 = Math.round((n[t] * radius) / (h * spacing));
+    count = 0;
+    for (let j = -extent; j <= extent; j++)
+      for (let k = -extent; k <= extent; k++) {
+        if (j * j + k * k > extent * extent) continue;
+        const a = u0 + j,
+          b = v0 + k;
+        let m = Math.imul(a, 73856093) ^ Math.imul(b, 19349663);
+        m = Math.imul(m ^ (m >>> 16), 0x7feb352d);
+        m = Math.imul(m ^ (m >>> 15), 0x846ca68b);
+        m ^= m >>> 16;
+        const seed = (m & 1023) / 1024;
+        if (!foliage && seed < 0.73) continue;
+        q[s] = (a + ((m >>> 10) & 1023) / 1024) * spacing;
+        q[t] = (b + (m >>> 20) / 4096) * spacing;
+        const len = Math.hypot(...q);
+        q[0] /= len;
+        q[1] /= len;
+        q[2] /= len;
+        const r = radius + height(q);
+        const p = 4 * count++;
+        grass[p] = q[0] * r;
+        grass[p + 1] = q[1] * r;
+        grass[p + 2] = q[2] * r;
+        grass[p + 3] = seed;
+        q[axis] = Math.sign(n[axis]) * radius;
+      }
+    const old = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, grass.subarray(0, 4 * count), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, old);
+  }
+  function draw(gl, view, shadow) {
+    if (view.altitude > 20) return;
+    if (!program) {
+      program = groundProgram(gl, vertex, fragment);
+      vao = gl.createVertexArray();
+      buffer = gl.createBuffer();
+      const old = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+      gl.vertexAttribDivisor(0, 1);
+      gl.bindBuffer(gl.ARRAY_BUFFER, old);
+      loc = {};
+      for (const k of ["vp", "shadeTex", "time", "lightSpace", "eye"])
+        loc[k] = gl.getUniformLocation(program, k);
+    }
+    scatter(gl, view.eye);
+    gl.bindVertexArray(vao);
+    gl.useProgram(program);
+    gl.uniformMatrix4fv(loc.vp, false, view.vp);
+    gl.uniformMatrix4fv(loc.lightSpace, false, shadow.lightFrame);
+    gl.uniform3fv(loc.eye, view.eye);
+    gl.uniform1f(loc.time, view.time);
+    gl.uniform1i(loc.shadeTex, 2);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 9 * (foliage ? 6 : 4), count);
+  }
+  function dispose(gl) {
+    if (!program) return;
+    gl.deleteProgram(program);
+    gl.deleteBuffer(buffer);
+    gl.deleteVertexArray(vao);
+    buffer = program = vao = center = null;
+  }
+  return { draw, dispose };
 }

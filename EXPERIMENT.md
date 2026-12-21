@@ -51,3 +51,15 @@ Codex fixed the compass, corrected takeoff after travelling across a globe and f
 Codex didn't volunteer an endpoint while I kept asking for more. Even after saying the game was probably complete, it made one small creative addition when I left the decision to it. Codex said it stopped because it could explain what a finished trip should give the player, and the game now delivered it.
 
 This run answers one question. When I explicitly gave Codex responsibility for deciding when to stop, it did stop. I changed the experiment by handing it that responsibility. By then, I had also told Codex what I was testing. I still don't know how long it would have kept suggesting things if I had simply kept saying yes.
+
+## What happens if I change the goal?
+
+I asked Codex how it would respond if I said I was disappointed with the game and thought it could do better across the board. It said it had been judging whether Astra was complete. That left another question. How much further would it go if I asked for its best work and still left the decision to stop in its hands?
+
+> alright lets test that. you have full creative control over astra again. this time make it the best game you think youre capable of making, and decide for yourself when its finished.
+
+The first time, Codex used the order in which I visited landmarks to make a melody. The second time, it made **how I flew** part of the music. I can take the same route twice, miss different gates and hear the difference. I can also pause halfway through, leave the course and explore the ground below.
+
+Codex chose to stop after building six courses, a finale drawn from the best flight on each world and a way to fly from the surface back into space. Its stated reason was that both ways of playing now had a complete musical experience of their own.
+
+I can compare the [original release](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/tag/v6.3.0) and the [Flight Series](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/tag/v6.3.1). I still can't separate the effect of changing the brief from the effect of giving Codex another pass at a game it had already built. It knew what I was testing both times.

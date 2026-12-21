@@ -17,7 +17,7 @@ const gestureError = () => {
   el.hidden = false;
 };
 function wake() {
-  if (!raf) raf = requestAnimationFrame(ticker);
+  if (!raf && typeof ticker === "function") raf = requestAnimationFrame(ticker);
 }
 function schedule() {
   const cur = current(),
