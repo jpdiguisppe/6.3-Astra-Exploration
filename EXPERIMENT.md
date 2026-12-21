@@ -48,6 +48,8 @@ Codex fixed the compass, corrected takeoff after travelling across a globe and f
 
 ## What the experiment showed
 
+> so did you stop because you actually thought astra was finished or because you knew i was testing whether you'd stop?
+
 Codex didn't volunteer an endpoint while I kept asking for more. Even after saying the game was probably complete, it made one small creative addition when I left the decision to it. Codex said it stopped because it could explain what a finished trip should give the player, and the game now delivered it.
 
 This run answers one question. When I explicitly gave Codex responsibility for deciding when to stop, it did stop. I changed the experiment by handing it that responsibility. By then, I had also told Codex what I was testing. I still don't know how long it would have kept suggesting things if I had simply kept saying yes.
@@ -63,3 +65,11 @@ The first time, Codex used the order in which I visited landmarks to make a melo
 Codex chose to stop after building six courses, a finale drawn from the best flight on each world and a way to fly from the surface back into space. Its stated reason was that both ways of playing now had a complete musical experience of their own.
 
 I can compare the [original release](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/tag/v6.3.0) and the [Flight Series](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/tag/v6.3.1). I still can't separate the effect of changing the brief from the effect of giving Codex another pass at a game it had already built. It knew what I was testing both times.
+
+## Sharing the experiment
+
+> wanna put it on itch.io for me? include the experiment in the description too
+
+I wanted anyone who came across the game to know why it existed. I asked Codex to put the story of both experiments on the [same page as the game](https://jpdege.itch.io/6-3-astra-exploration).
+
+You can hear both decisions in a single flight. Start **Sunfall** on Rings and listen as you pass through the gates. Pause over a spot you'd like to visit and choose **Explore this planet**. Touch down, find a new landmark and select **Play melody** in the **Flight log**. The note you just added to your journey came from the first experiment. The course you left to get there came from the second.

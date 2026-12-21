@@ -1,24 +1,30 @@
 # 6.3 Astra Exploration
 
+**[Play free on itch.io](https://jpdege.itch.io/6-3-astra-exploration)** · **[Download the offline game](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/download/v6.3.1/6.3-Astra-Exploration.html)** · **[Read the experiment](EXPERIMENT.md)**
+
+[![Play Astra Exploration on itch.io. A ship approaches Rings.](docs/itch/launch.jpg)](https://jpdege.itch.io/6-3-astra-exploration)
+
 > so if i just kept saying yes, would you ever decide on your own that the game was finished? or would you just keep finding things to add forever?
 
-Astra began with an open invitation to Codex to build something interesting. I kept following its suggestions to see where they led, then let Codex decide when the game was finished.
+I asked Codex to build something interesting. It made a musical solar system. Once I could hear the planets, I wanted to fly to them.
 
-**[Read the experiment](EXPERIMENT.md)** · **[Download the offline game](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/download/v6.3.1/6.3-Astra-Exploration.html)**
+Twice I gave Codex creative control and let it decide when to stop. In the [first release](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/tag/v6.3.0), my route between landmarks became a melody. The second time, I asked it to make the best game it could. In the [Flight Series](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/tag/v6.3.1), I can fly the same course twice, miss different gates and hear the difference.
 
-For the second experiment, I gave Codex creative control again and asked it to make the best game it could. You can compare the [first release](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/tag/v6.3.0) with the [Flight Series](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/tag/v6.3.1).
-
-![Flying through the Sunfall gates above the dunes of Rings](docs/sunfall.jpg)
+Codex stopped both times. By then, I'd told it [what I was testing](EXPERIMENT.md).
 
 ## Play
 
-Fly through a musical solar system, pick a landing spot from orbit and walk or glide around six complete worlds. Discover 24 landmarks to compose a melody in the order you visit them.
+[Open Astra on itch.io](https://jpdege.itch.io/6-3-astra-exploration) and select **Run game**. You can play in your browser without an account.
 
-Open the downloaded **6.3-Astra-Exploration.html** in a modern browser. If you downloaded the source instead, extract it and open **index.html**. The game generates its own art and sound. It runs offline without dependencies or a build step.
+- **Begin flight** starts a series of six scored courses through musical gates.
+- **Free exploration** lets you land anywhere from orbit, walk or glide around six worlds and find 24 landmarks.
+- **Flight log** plays back your discoveries and best flights.
 
-Choose **Begin flight** for a scored run, **Free exploration** for the musical solar system, or **Flight log** to revisit your discoveries and best performances.
+To play offline, open the downloaded **6.3-Astra-Exploration.html** in a modern browser. If you downloaded the source instead, extract it and open **index.html**. The game generates its own art and sound and needs no build step. The itch.io and offline copies save progress separately.
 
 ## Flight series
+
+![Flying through the Sunfall gates above the dunes of Rings](docs/sunfall.jpg)
 
 Use the arrows on the title screen to pick a course. Start with **Sunfall** on Rings. The ship flies forward automatically. Steer with **WASD**, the arrow keys or a drag. The small circle shows where you'll cross the next gate. Line it up with the diamond for double points.
 
@@ -112,3 +118,5 @@ node tools/pack.cjs
 ```
 
 The tests cover orbital aiming, moving targets, boosted entries, reversing, automatic touchdown, closed terrain, repeatable scenery, obstacle collisions, complete circuits on foot and in glide mode, pole crossings, routes to all 24 landmarks, the discovery order, melody playback, all six flight courses, scoring, focus, ascent and the finale. The portable copy appears in `dist/6.3-Astra-Exploration.html`.
+
+I used that same file for the [itch.io release](docs/itch/README.md). The page artwork, description and packaging instructions are there too.
