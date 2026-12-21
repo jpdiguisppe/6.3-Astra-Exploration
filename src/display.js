@@ -104,6 +104,7 @@ function repaint() {
 canvas.addEventListener("webglcontextlost", (ev) => {
   ev.preventDefault();
   stalled = true;
+  finishJourney(false);
   if (playing) stop();
 });
 canvas.addEventListener("webglcontextrestored", () => {
@@ -120,6 +121,7 @@ canvas.addEventListener("webglcontextrestored", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     releaseKeys();
+    finishJourney(false);
     if (playing) stop();
   } else wake();
 });

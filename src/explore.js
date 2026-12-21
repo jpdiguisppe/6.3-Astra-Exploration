@@ -100,7 +100,7 @@ function enterGround(i) {
     n: landingSite.n,
     home: landingSite,
     north: [0, 0, -1],
-    goal: scenery.sites.find((_, j) => !discovered.has(siteId(i, j))) || scenery.landmark,
+    goal: null,
     gliding: false,
     glideBlend: 0,
     lift: 0,
@@ -113,6 +113,20 @@ function enterGround(i) {
     bob: 0,
     altitude: 26,
   };
+  ground.goal = nextLandmark(ground);
+}
+function nextLandmark(g) {
+  let nearest = null,
+    distance = Infinity;
+  g.scenery.sites.forEach((site, j) => {
+    if (discovered.has(siteId(g.i, j))) return;
+    const range = arcDistance(g, site);
+    if (range < distance) {
+      nearest = site;
+      distance = range;
+    }
+  });
+  return nearest;
 }
 function leaveGround() {
   if (ground.flight) endApproach(ground);
@@ -150,6 +164,10 @@ function advancePassage(t) {
     if (!a.depart) {
       enterGround(a.i);
     } else {
+      // The pilot may have crossed the globe while the planet kept spinning.
+      const outward = planetFrame(a.i, planetTime(a.i)).toSpace(ground.n);
+      yaw = Math.atan2(outward[0], outward[2]);
+      pitch = Math.asin(clamp(outward[1], -1, 1));
       leaveGround();
       distance = bodies[a.i].r * 1.128;
       goal = distance;
@@ -221,16 +239,22 @@ function collect(i, j) {
   try {
     localStorage.setItem("astra63.discoveries", JSON.stringify([...discovered]));
   } catch {}
+  // Advance the compass without rotating the player or replacing a custom pin.
+  if (ground.goal === ground.scenery.sites[j]) ground.goal = nextLandmark(ground);
   updateRecords();
-  if (playing) {
-    const now = inst.now();
-    [i, (i + 2) % 6, (i + 4) % 6].forEach((note, j) => inst.hit(note, now + j * 0.13, 0.8));
+  if (playing) inst.tone(landmarkPitches[i][j], inst.now(), 1.06);
+  if (discovered.size === totalSites) {
+    openSheet(true);
+    return;
   }
-  notify(
-    discovered.size === totalSites
-      ? "All 24 landmarks discovered"
-      : surfaceSiteNames(i)[j] + " discovered · " + discovered.size + " / " + totalSites,
-  );
+  const name = surfaceSiteNames(i)[j];
+  const progress =
+    foundHere(i) === ground.scenery.sites.length
+      ? labels[i] + " complete"
+      : discovered.size === 1
+        ? "Hear your first note in the discovery log"
+        : discovered.size + " / " + totalSites + " notes";
+  notify(name + " · " + progress);
 }
 function refreshGlideUI() {
   const flying = ground.gliding;
@@ -350,7 +374,7 @@ function surfaceView(g, flightAxes = null, terrainWeight = 1) {
 function landmarkHUD(view, g) {
   const el = $(".marker"),
     m = g.goal,
-    range = arcDistance(g, m);
+    range = m ? arcDistance(g, m) : 0;
   const j = g.scenery.sites.indexOf(m);
   const found = j >= 0 && discovered.has(siteId(g.i, j));
   const home = Math.round(arcDistance(g, g.home));
@@ -361,6 +385,13 @@ function landmarkHUD(view, g) {
     return;
   }
   const bearing = mod(course(g, m) - g.yaw + PI, TAU) - PI;
+  if (g.gliding && !found && j >= 0 && range <= 10) {
+    el.querySelector("span").textContent = "Touch down to record " + m.name;
+    el.style.left = "50%";
+    el.style.top = clamp(H * 0.148, 100, H * 0.36) + "px";
+    el.hidden = false;
+    return;
+  }
   const wide = W >= 660;
   const pad = wide ? 137 : 57;
   const x = clamp(W / 2 + (Math.tan(clamp(bearing, -1.47, 1.47)) * H * 0.5) / view.tan, pad, W - pad);

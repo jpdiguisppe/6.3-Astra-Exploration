@@ -171,8 +171,8 @@
           <h3>On a planet</h3>
           <p>
             Walk or glide around the whole globe. Select a point on the map to face it, then follow the
-            diamond. Touch down within 10 m of a landmark to log it. On touchscreens, move with the left stick
-            and drag the view to turn.
+            diamond. Touch down within 10 m of a landmark to add its note. Open the discovery log to hear your
+            melody. On touchscreens, move with the left stick and drag the view to turn.
           </p>
           <dl>
             <dt>Walk or steer</dt>
@@ -193,7 +193,22 @@
             <dd>M / J</dd>
           </dl>
         </div>
-        <div id="records" hidden></div>
+        <div id="records" hidden>
+          <p id="logIntro"></p>
+          <div class="musicSheet">
+            <svg
+              id="score"
+              viewBox="0 0 438 84"
+              role="img"
+              aria-label="Melody in discovery order, colored by planet"
+            ></svg>
+            <div class="row">
+              <button id="listen" class="primary"><i data-icon="play"></i><span>Play melody</span></button>
+              <span id="nowPlaying"></span>
+            </div>
+          </div>
+          <div id="entries"></div>
+        </div>
         <div id="atlas" hidden>
           <p id="expanse"></p>
           <canvas
@@ -227,6 +242,7 @@
     <script src="src/explore.js"></script>
     <script src="src/entry-blend.js"></script>
     <script src="src/approach.js"></script>
+    <script src="src/journey.js"></script>
     <script src="src/interface.js"></script>
     <script src="src/atlas.js"></script>
     <script src="src/display.js"></script>

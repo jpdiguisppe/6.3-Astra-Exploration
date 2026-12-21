@@ -2,6 +2,7 @@ const icons = {
   map: "M3 5L9 3 15 5 21 3V19L15 21 9 19 3 21ZM9 3V19M15 5V21",
   glide: "M2 8L12 4 22 8 15 11 12 19 9 11Z M12 4V19",
   play: "M6 4L20 12 6 20Z",
+  stop: "M5 5H19V19H5Z",
   pause: "M8 5V19M16 5V19",
   mix: "M4 7H7M11 7H20M4 17H13M17 17H20M8 4V10M16 14V20",
   book: "M12 6Q7 3 3 5V19Q7 17 12 20Q17 17 21 19V5Q17 3 12 6V20",
@@ -83,7 +84,11 @@ for (const p of bodies) {
 }
 function updateRecords() {
   $("#tally").textContent = discovered.size + " / " + totalSites;
-  for (let i = 0; i < 6; i++) cards[i].classList.toggle("found", foundHere(i) > 0);
+  cards.forEach((card, i) => {
+    const count = foundHere(i);
+    card.classList.toggle("found", count > 0);
+    card.classList.toggle("complete", count === 4);
+  });
 }
 function updateInstruments() {
   if (passage || ground) return;
@@ -115,37 +120,35 @@ function prepareSheet() {
   drag = null;
   pointerMap.clear();
   $("#atlas").hidden = true;
-  sheet.classList.remove("mapping");
+  sheet.classList.remove("mapping", "listening");
 }
 function openSheet(log) {
   prepareSheet();
   $("#guide").hidden = log;
   $("#records").hidden = !log;
-  $("#sheetTitle").textContent = log ? "Discovery log" : "Controls";
+  $("#sheetTitle").textContent = !log
+    ? "Controls"
+    : discovered.size === totalSites
+      ? "Journey complete"
+      : "Discovery log";
   if (log) {
-    const list = $("#records");
+    sheet.classList.add("listening");
+    drawJourney();
+    const list = $("#entries");
     list.replaceChildren();
-    const hint = document.createElement("p");
-    hint.textContent =
-      discovered.size === totalSites
-        ? "All 24 landmarks discovered."
-        : "Walk within 10 m of a landmark to log it. Open the planet map to choose your next destination.";
-    list.append(hint);
-    for (let i = 0; i < 6; i++) {
-      const item = document.createElement("div"),
-        found = foundHere(i);
-      item.className = "row" + (found ? " found" : "");
+    labels.forEach((name, i) => {
+      const item = document.createElement("div");
+      const found = surfaceSiteNames(i).filter((_, j) => discovered.has(siteId(i, j)));
+      item.className = "entry" + (found.length === 4 ? " complete" : "");
       const title = document.createElement("span"),
-        mark = document.createElement("small");
-      title.textContent = labels[i] + " · " + found + "/4";
-      mark.textContent = found
-        ? surfaceSiteNames(i)
-            .filter((_, j) => discovered.has(siteId(i, j)))
-            .join(" · ")
-        : "Unexplored";
-      item.append(badge(i), title, mark);
+        mark = document.createElement("small"),
+        tally = document.createElement("span");
+      title.textContent = name;
+      mark.textContent = found.join(" · ") || "Unexplored";
+      tally.textContent = found.length + " / 4";
+      item.append(badge(i), title, mark, tally);
       list.append(item);
-    }
+    });
   }
   sheet.showModal();
   sheet.scrollTop = 0;
@@ -167,7 +170,11 @@ sheet.addEventListener("click", (ev) => {
       sheet.close();
   }
 });
-sheet.addEventListener("close", () => canvas.focus({ preventScroll: true }));
+$("#listen").addEventListener("click", playJourney);
+sheet.addEventListener("close", () => {
+  finishJourney();
+  canvas.focus({ preventScroll: true });
+});
 $("#homeSmall").addEventListener("click", () => visit("system"));
 $("#leap").addEventListener("click", jump);
 $("#lift").addEventListener("click", changeAltitude);

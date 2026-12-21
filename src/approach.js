@@ -68,6 +68,7 @@ function beginApproach(hit, cruise) {
   enterGround(i);
   const g = ground;
   g.n = unit(frame.toLocal(relative));
+  if (keys.has("KeyQ") || keys.has("KeyE")) heldVerticalAxis ??= [0, 1, 0];
   const radius = (len(relative) * g.R) / p.r;
   g.flight = {
     frame,
@@ -128,6 +129,7 @@ function endApproach(g) {
 }
 function pullAway(g) {
   syncOrbitCamera(g);
+  if (keys.has("KeyQ") || keys.has("KeyE")) heldVerticalAxis ??= g.flight.frame.toSpace(g.n);
   pitch = -Math.asin(clamp(cam.fwd[1], -1, 1));
   yaw = Math.atan2(-cam.fwd[0], -cam.fwd[2]);
   trackBody(bodies[g.i]);
@@ -149,13 +151,7 @@ function touchDown(g) {
   g.pitch = 0;
   g.altitude = 0;
   g.home = { name: landingSite.name, n: g.n.slice() };
-  const sites = g.scenery.sites;
-  const unseen = sites.filter((_, j) => !discovered.has(siteId(g.i, j)));
-  g.goal = (unseen.length ? unseen : sites).reduce((a, b) => (arcDistance(g, a) < arcDistance(g, b) ? a : b));
-  // Preserve the orbital direction for a later takeoff.
-  const n = g.flight.frame.toSpace(g.n);
-  yaw = Math.atan2(n[0], n[2]);
-  pitch = Math.asin(clamp(n[1], -1, 1));
+  g.goal = nextLandmark(g);
   endApproach(g);
   releaseKeys();
   root.dataset.state = "surface";
@@ -172,7 +168,8 @@ function flyApproach(g, dt) {
     side = key("KeyD", "KeyA") + stick.x,
     rise = key("KeyE", "KeyQ");
   if (thrust || rise) f.cruise = 0;
-  const vector = plus(plus(gain(f.fwd, thrust || f.cruise), gain(f.right, side)), gain(g.n, rise));
+  const vertical = heldVerticalAxis ? f.frame.toLocal(heldVerticalAxis) : g.n;
+  const vector = plus(plus(gain(f.fwd, thrust || f.cruise), gain(f.right, side)), gain(vertical, rise));
   const boost = keys.has("ShiftLeft") || keys.has("ShiftRight");
   // Fly along the incoming ray. Slow continuously for a soft touchdown;
   // sample the actual triangular terrain along each step, including ridges.

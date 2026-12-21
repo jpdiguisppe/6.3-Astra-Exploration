@@ -3,6 +3,9 @@ const select = $("select"),
   pointerMap = new Map(),
   keys = new Set();
 const initialYaw = 4.04;
+// Carry a held vertical input across the atmosphere in orbital coordinates.
+// A fresh press always uses the current flight mode's own notion of up.
+let heldVerticalAxis = null;
 let mode = "system",
   yaw = initialYaw,
   pitch = 0.56,
@@ -54,6 +57,7 @@ function visit(which, instant = false) {
   hover = -2;
   tooltip.hidden = true;
   keys.clear();
+  heldVerticalAxis = null;
   vel = vec();
   flyStep = 0;
   select.value = mode = String(which);
@@ -136,11 +140,10 @@ function pilot(t, dt) {
       followBody();
       const start = cam.eye;
       const key = (a, b) => Number(keys.has(a)) - Number(keys.has(b));
-      const input = plus(plus(gain(cam.fwd, key("KeyW", "KeyS")), gain(cam.right, key("KeyD", "KeyA"))), [
-        0,
-        key("KeyE", "KeyQ"),
-        0,
-      ]);
+      const input = plus(
+        plus(gain(cam.fwd, key("KeyW", "KeyS")), gain(cam.right, key("KeyD", "KeyA"))),
+        gain(heldVerticalAxis || [0, 1, 0], key("KeyE", "KeyQ")),
+      );
       const closest = focusClearance(),
         speed =
           clamp(closest * 1.28 + 1.2, 1.05, 13) *
@@ -379,6 +382,7 @@ $("[data-act=home]").addEventListener("click", () => visit("system"));
 const flightKeys = ["KeyW", "KeyS", "KeyA", "KeyD", "KeyE", "KeyQ"];
 function releaseKeys() {
   keys.clear();
+  heldVerticalAxis = null;
   vel = vec();
   flyStep = 0;
   releaseStick();
@@ -387,7 +391,11 @@ window.addEventListener("blur", releaseKeys);
 window.addEventListener("keydown", (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (sheet.open) {
-    if (ev.code === "KeyP" && !ev.repeat && !$("#atlas").hidden) sheet.close();
+    const activeSheet =
+      (ev.code === "KeyP" && !$("#atlas").hidden) ||
+      (ev.code === "KeyJ" && !$("#records").hidden) ||
+      (ev.code === "Slash" && !$("#guide").hidden);
+    if (activeSheet && !ev.repeat) sheet.close();
     return;
   }
   if (ev.code === "Escape") {
@@ -469,4 +477,7 @@ window.addEventListener("keydown", (ev) => {
     wake();
   } else if (/^Digit[1-6]$/.test(ev.code) && !ev.repeat) visit(Number(ev.code.slice(-1)) - 1);
 });
-window.addEventListener("keyup", (ev) => keys.delete(ev.code));
+window.addEventListener("keyup", (ev) => {
+  keys.delete(ev.code);
+  if (!keys.has("KeyQ") && !keys.has("KeyE")) heldVerticalAxis = null;
+});

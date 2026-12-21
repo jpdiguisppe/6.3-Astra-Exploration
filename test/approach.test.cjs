@@ -42,7 +42,7 @@ const start = new Function(`
   updateBodies();
   return {
     cam, bodies, sunBody, intercept, landingSite, arcDistance, aimAt, dot, labels,
-    zoomBy, turnGround, course, approachView, planetFrame, planetTime,
+    zoomBy, turnGround, course, approachView, planetFrame, planetTime, advancePassage,
     get g(){return ground},
     get state(){return root.dataset.state},
     get mode(){return mode},
@@ -171,4 +171,46 @@ test("orbit zoom descends to a new spot, and the sun never starts an approach", 
   until(s, () => s.state === "surface");
   assert.equal(s.g.i, 5);
   assert.ok(s.arcDistance(s.g, s.landingSite) > 100);
+});
+
+test("a held climb leaves the underside of a planet without repeatedly re-entering", () => {
+  const s = start();
+  s.orbit(0, 0.4, -1.38);
+  s.press("KeyW");
+  until(s, () => s.state === "approach");
+  s.release("KeyW");
+  s.press("KeyE");
+  until(s, () => s.state === "orbit");
+  const distance = () => Math.hypot(...s.cam.eye.map((x, j) => x - s.bodies[0].pos[j]));
+  const startDistance = distance();
+  for (let j = 0; j < 12; j++) s.step();
+  assert.equal(s.g, null);
+  assert.ok(distance() > startDistance + 0.2);
+
+  // Pressing E again uses the free-flight vertical axis, now toward Jade.
+  s.release("KeyE");
+  s.press("KeyE");
+  until(s, () => s.state === "surface");
+  assert.equal(s.g.i, 0);
+});
+
+test("takeoff leaves from the current surface position at the current spin", () => {
+  const s = start();
+  s.orbit(0, 0.4, -1.38);
+  s.press("KeyW");
+  until(s, () => s.state === "surface");
+  s.release("KeyW");
+  s.press("KeyG");
+  s.press("KeyW");
+  for (let k = 0; k < 180; k++) s.step();
+  s.release("KeyW");
+  const g = s.g;
+  assert.ok(s.arcDistance(g, g.home) > 100);
+  s.press("KeyL");
+  s.advancePassage(s.transfer.start + 1.2);
+  assert.equal(s.g, null);
+  const body = s.bodies[g.i];
+  const relative = s.cam.eye.map((x, j) => x - body.pos[j]);
+  const radial = relative.map((x) => x / Math.hypot(...relative));
+  vectorNear(s.planetFrame(g.i, s.planetTime(g.i)).toLocal(radial), g.n);
 });

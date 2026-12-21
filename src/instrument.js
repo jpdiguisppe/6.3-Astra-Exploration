@@ -52,9 +52,9 @@ function makeInstrument() {
     return true;
   }
 
-  function strike(i, when, strength) {
+  function strike(i, when, strength, midi = notes[i]) {
     const t = Math.max(when, now());
-    const base = 440 * 2 ** ((notes[i] - 69) / 12);
+    const base = 440 * 2 ** ((midi - 69) / 12);
     const level = [0.084, 0.098, 0.11, 0.122, 0.137, 0.18][i] * Math.min(1.24, Math.max(0, strength));
     const decay = [0.42, 0.54, 0.66, 0.75, 0.87, 1.1][i];
     const voice = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
@@ -89,6 +89,14 @@ function makeInstrument() {
     },
     hit(i, when = now(), strength = 1) {
       if (active) strike(i, when, strength);
+    },
+    tone(midi, when, strength) {
+      // Match the dynamics and decay of the closest orbital bell.
+      const voice = notes.reduce(
+        (best, value, i) => (Math.abs(value - midi) < Math.abs(notes[best] - midi) ? i : best),
+        0,
+      );
+      if (active) strike(voice, when, strength, midi);
     },
     audition(i) {
       if (open()) strike(i, now(), 0.95);

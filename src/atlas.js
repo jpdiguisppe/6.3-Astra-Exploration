@@ -76,7 +76,7 @@ function drawAtlas(g) {
     ctx.strokeRect(clamp(hx, 10, w - 10) - 7, clamp(hy, 10, h - 10) - 7, 14, 14);
   }
   const targets = [...g.scenery.sites];
-  if (g.goal !== g.home && !targets.includes(g.goal)) targets.push(g.goal);
+  if (g.goal && g.goal !== g.home && !targets.includes(g.goal)) targets.push(g.goal);
   targets.forEach((site, j) => {
     const [x, y] = xy(site.n);
     // Keep number labels clear of the player, the landing pad and each other.
@@ -141,7 +141,7 @@ function openAtlas() {
   const list = $("#routes");
   list.replaceChildren();
   const targets = [...g.scenery.sites, g.home];
-  if (!targets.includes(g.goal)) targets.push(g.goal);
+  if (g.goal && !targets.includes(g.goal)) targets.push(g.goal);
   targets.forEach((site, j) => {
     const button = document.createElement("button"),
       code = document.createElement("span"),
