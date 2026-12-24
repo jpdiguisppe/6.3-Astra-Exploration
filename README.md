@@ -1,4 +1,4 @@
-# 6.3 Astra Exploration
+# GPT-6.3: Astra Exploration
 
 **[Play free on itch.io](https://jpdege.itch.io/6-3-astra-exploration)** · **[Download the offline game](https://github.com/jpdiguisppe/6.3-Astra-Exploration/releases/download/v6.3.1/6.3-Astra-Exploration.html)** · **[Read the experiment](EXPERIMENT.md)**
 
